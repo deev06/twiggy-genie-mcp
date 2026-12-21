@@ -12,6 +12,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "eval": "tsx evals/run.ts",
     "db:generate": "drizzle-kit generate",
     "db:setup": "tsx --env-file-if-exists=.env.local scripts/setup-db.ts"
   },

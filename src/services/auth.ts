@@ -106,6 +106,12 @@ export async function createEvalUser(input: z.infer<typeof profileInput>) {
   return createUser({ email: `${newId("eval")}@eval.invalid`, name: "Eval user", passwordHash: null }, toProfile(input), "mcp");
 }
 
+const GUEST_PROFILE = { diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 500 };
+
+export async function createGuest() {
+  return createUser({ email: `${newId("guest")}@guest.invalid`, name: "Guest", passwordHash: null }, toProfile(GUEST_PROFILE), "session");
+}
+
 export async function logIn(input: z.infer<typeof loginInput>) {
   const [user] = await getDb().select().from(users).where(eq(users.email, input.email));
   const ok = await verifyPassword(input.password, user?.passwordHash ?? DUMMY_HASH);

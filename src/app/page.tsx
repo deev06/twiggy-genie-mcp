@@ -1,1 +1,5 @@
-export default function Home() { return <main>Twiggy Genie</main>; }
+import { App } from "@/components/app";
+
+export default function Home() {
+  return <App />;
+}

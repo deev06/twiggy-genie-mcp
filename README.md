@@ -2,15 +2,15 @@
 
 Order food from any AI assistant over MCP, or from Genie, Twiggy's own chat. Built for India AI Open 2026, Round 2, AI Engineer (Build).
 
-**Live app:** not deployed yet
-**MCP endpoint:** `<live app>/mcp`
+**Live app:** https://twiggy-genie-mcp.vercel.app
+**MCP endpoint:** `https://twiggy-genie-mcp.vercel.app/mcp`
 
 The idea behind it: **the model suggests, code decides.** Allergens, diet, budget and confirmation are enforced in the commerce layer, so they hold for Genie, Claude, Cursor or a script. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Get a test token
 
 ```bash
-curl -X POST <live app>/api/eval/token -H 'Content-Type: application/json' \
+curl -X POST https://twiggy-genie-mcp.vercel.app/api/eval/token -H 'Content-Type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 # {"token":"twg_..."}
 ```
@@ -22,20 +22,20 @@ Each call creates a fresh user. `diet` is `veg`, `jain`, `eggetarian` or `nonveg
 **MCP Inspector**
 
 ```bash
-npx @modelcontextprotocol/inspector --cli <live app>/mcp --transport http \
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-mcp.vercel.app/mcp --transport http \
   --header "Authorization: Bearer twg_..." --method tools/list
 ```
 
 **Cursor** (`~/.cursor/mcp.json`)
 
 ```json
-{ "mcpServers": { "twiggy": { "url": "<live app>/mcp", "headers": { "Authorization": "Bearer twg_..." } } } }
+{ "mcpServers": { "twiggy": { "url": "https://twiggy-genie-mcp.vercel.app/mcp", "headers": { "Authorization": "Bearer twg_..." } } } }
 ```
 
 **Claude Desktop** (`claude_desktop_config.json`)
 
 ```json
-{ "mcpServers": { "twiggy": { "command": "npx", "args": ["-y", "mcp-remote", "<live app>/mcp", "--header", "Authorization: Bearer twg_..."] } } }
+{ "mcpServers": { "twiggy": { "command": "npx", "args": ["-y", "mcp-remote", "https://twiggy-genie-mcp.vercel.app/mcp", "--header", "Authorization: Bearer twg_..."] } } }
 ```
 
 ## Tools
@@ -71,6 +71,7 @@ Everything except the Genie chat works without an LLM key.
 npm test                        # needs local Postgres; set TEST_DATABASE_URL if it is not the default
 npm run typecheck
 npm run eval -- --url=http://localhost:3000
+npm run smoke -- https://twiggy-genie-mcp.vercel.app   # checks a deployed server through the MCP client
 ```
 
 ## Test logins
@@ -100,7 +101,8 @@ How to read these numbers:
 
 - The prompt was improved using failures from these same cases, so a perfect score here overstates how Genie does on unseen requests.
 - Free-tier rate limits cause the slow p95: a turn sometimes tries several models before one answers. One case in the second run got no model at all and was finished with `--resume` on the same code.
-- Models vary between runs. These numbers will be measured again on the live app with the final model.
+- A first check of the live app on 21 Dec passed all 8 cases it ran (5 samples, 3 extras), with a median reply of 3.6 s.
+- Models vary between runs. The full set will be run again on the live app with the final model.
 
 **What failed and what changed.** All 12 failures in the first run were the same: no preview was shown. Genie listed options ("would you like A or B?") for requests that were already clear. It also searched for words such as "dinner" as if they were dish names, and treated the user's usual budget as a hard limit. The prompt now tells it to pick the best match and preview it, and `search_restaurants` ignores words that never name a dish, which helps every MCP client. Reports: [first run](eval-results/history/01-first-run.md), [latest](eval-results/latest.md).
 

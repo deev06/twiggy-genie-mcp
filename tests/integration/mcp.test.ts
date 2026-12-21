@@ -106,6 +106,15 @@ describe("search", () => {
     const cheapest = res.restaurants.map((r) => r.dishes[0]!.price);
     expect(cheapest).toEqual([...cheapest].sort((a, b) => a - b));
   });
+  it.each(["dinner", "jain gluten free", "something spicy please", "light vegetarian lunch"])("'%s' names no dish, so it does not narrow the search", async (query) => {
+    const { call } = await session({ diet: "jain", allergens: ["gluten"] });
+    const all = await call<SearchOutput>("search_restaurants");
+    expect((await call<SearchOutput>("search_restaurants", { query })).total_matching_dishes).toBe(all.total_matching_dishes);
+  });
+  it("still finds nothing for a dish nobody sells", async () => {
+    const { call } = await session();
+    expect((await call<SearchOutput>("search_restaurants", { query: "spicy pizza" })).total_matching_dishes).toBe(0);
+  });
   it("explains an impossible request and offers something safe", async () => {
     const { call } = await session({ diet: "veg", allergens: ["soy"], city: "Bengaluru" });
     const res = await call<SearchOutput>("search_restaurants", { cuisine: "Chinese" });

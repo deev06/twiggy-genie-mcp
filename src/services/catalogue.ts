@@ -26,11 +26,18 @@ function dishView(d: Dish, travel: number) {
   };
 }
 
-const FILLER = new Set(["a", "an", "the", "some", "for", "from", "with", "and", "of", "food", "dish", "restaurant", "please"]);
+/**
+ * Words that describe a request but never name a dish. Models often put them in the query ("jain dinner"),
+ * where they would match nothing. Diet, allergens, price and spice are handled by the profile and filters.
+ */
+const NOT_A_DISH = new Set(`a an the some any something for from with without and or of in no not my me i under below
+  food dish dishe meal item option restaurant place please order get want breakfast lunch dinner snack brunch supper
+  vegetarian vegan jain eggetarian friendly gluten dairy lactose soy peanut nut allergy allergic free safe
+  spicy mild light hot cheap best good nice tasty popular top rated quick fast nearby budget`.split(/\s+/));
 /** Lowercase words, plurals trimmed, so "biryanis" finds "Biryani". */
 function words(text: string) {
   return (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
-    .map((w) => (w.length > 3 ? w.replace(/s$/, "") : w)).filter((w) => !FILLER.has(w));
+    .map((w) => (w.length > 3 ? w.replace(/s$/, "") : w)).filter((w) => !NOT_A_DISH.has(w));
 }
 const hasAll = (haystack: string[], needles: string[]) => needles.every((n) => haystack.includes(n));
 

@@ -1,7 +1,7 @@
 /**
  * Runs every case through the live app exactly as a browser would, then judges it by tool results
  * and orders, not by what the model claims.
- *   npm run eval -- [--url=https://...] [--concurrency=4] [--only=trap] [--resume]
+ *   npm run eval -- [--url=https://...] [--concurrency=4] [--only=<regex>] [--resume]
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -117,7 +117,7 @@ async function runCase(c: Case): Promise<Result> {
 await mkdir("eval-results/raw", { recursive: true });
 const previous: Result[] = opt.resume ? JSON.parse(await readFile(RAW, "utf8").catch(() => "[]")) : [];
 const results = new Map(previous.filter((r) => r.status !== "unavailable").map((r) => [r.id, r]));
-const selected = cases.filter((c) => !opt.only || c.id.includes(opt.only));
+const selected = cases.filter((c) => !opt.only || new RegExp(opt.only).test(c.id));
 const queue = selected.filter((c) => !results.has(c.id));
 
 await Promise.all(Array.from({ length: Number(opt.concurrency) }, async () => {

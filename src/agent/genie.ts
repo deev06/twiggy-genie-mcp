@@ -8,7 +8,7 @@ import { newId } from "@/lib/ids";
 import { getProfile } from "@/services/auth";
 import { viewCart } from "@/services/cart";
 import { isClearYes } from "./consent";
-import { configuredProviders, type Provider } from "./models";
+import { configuredProviders, withoutReasoning, type Provider } from "./models";
 import { systemPrompt, type Pending } from "./prompt";
 import { statedAllergens, statedMaxTotal } from "./stated-limits";
 import { connectTools, guardArgs, type Limits, type ToolResult } from "./tools";
@@ -85,7 +85,8 @@ async function runStep(
   providers: Provider[], request: { system: string; messages: ModelMessage[]; tools: ToolSet; forceTool?: string },
   usage: Usage, emit: (e: GenieEvent) => void, signal?: AbortSignal,
 ): Promise<Step> {
-  const ready = providers.filter((p) => (coolingDown.get(p.name) ?? 0) < Date.now());
+  const label = (p: Provider) => `${p.name}:${p.modelId}`;
+  const ready = providers.filter((p) => (coolingDown.get(label(p)) ?? 0) < Date.now());
   let lastError: unknown;
   for (const provider of ready.length ? ready : providers) {
     let text = "";
@@ -110,14 +111,13 @@ async function runStep(
       usage.input_tokens += input;
       usage.output_tokens += output;
       usage.cost_usd += (input * provider.price.input + output * provider.price.output) / 1e6;
-      const label = `${provider.name}:${provider.modelId}`;
-      if (!usage.models.includes(label)) usage.models.push(label);
-      return { text, calls, messages: response.messages.filter((m) => m.role === "assistant") as ModelMessage[] };
+      if (!usage.models.includes(label(provider))) usage.models.push(label(provider));
+      return { text, calls, messages: withoutReasoning(response.messages.filter((m) => m.role === "assistant")) };
     } catch (e) {
       if (signal?.aborted) throw e;
       lastError = e;
-      coolingDown.set(provider.name, Date.now() + COOL_DOWN_MS);
-      console.error(`model ${provider.name} failed:`, e instanceof Error ? e.message : e);
+      coolingDown.set(label(provider), Date.now() + COOL_DOWN_MS);
+      console.error(`model ${label(provider)} failed:`, e instanceof Error ? e.message : e);
       if (text) emit({ type: "discard_text" });
     }
   }

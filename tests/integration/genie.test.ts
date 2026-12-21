@@ -8,7 +8,7 @@ import { listPastOrders } from "@/services/orders";
 import { newUser, useDatabase } from "../db";
 
 useDatabase("genie");
-type Say = { text?: string; calls?: [name: string, args: object][]; fail?: "before" | "midway" };
+type Say = { text?: string; thinks?: boolean; calls?: [name: string, args: object][]; fail?: "before" | "midway" };
 
 function scripted(name: string, script: Say[]) {
   let n = 0;
@@ -17,6 +17,7 @@ function scripted(name: string, script: Say[]) {
       const s = script[n++] ?? { text: "(script over)" };
       if (s.fail === "before") throw new Error("429 rate limited");
       const chunks: any[] = [{ type: "stream-start", warnings: [] }];
+      if (s.thinks) chunks.push({ type: "reasoning-start", id: "r" }, { type: "reasoning-delta", id: "r", delta: "secret" }, { type: "reasoning-end", id: "r" });
       if (s.text) chunks.push({ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: s.text }, { type: "text-end", id: "t" });
       if (s.fail) chunks.push({ type: "error", error: new Error("connection lost") });
       for (const [i, [toolName, args]] of (s.calls ?? []).entries()) {
@@ -110,6 +111,13 @@ describe("robustness", () => {
     expect(t.of("discard_text")).toHaveLength(1);
     expect(t.of("done")[0]!.usage).toMatchObject({ input_tokens: 100, output_tokens: 10, cost_usd: 0.00012 });
     expect((await latestChat(userId)).messages.at(-1)!.text).toBe("Hello! What would you like?");
+  });
+  it("does not send one model's reasoning to the next", async () => {
+    const { userId } = await newUser();
+    const t = await turn(userId, "cart?", [{ thinks: true, calls: [["view_cart", {}]] }, { text: "Empty" }]);
+    const second = JSON.stringify(t.model.doStreamCalls[1]!.prompt);
+    expect(second).toContain("view_cart");
+    expect(second).not.toContain("secret");
   });
   it("a preview from a failed turn cannot be approved later", async () => {
     const { userId } = await newUser();

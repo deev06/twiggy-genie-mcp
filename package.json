@@ -16,6 +16,7 @@
     "db:setup": "tsx --env-file-if-exists=.env.local scripts/setup-db.ts"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.147",
     "@ai-sdk/openai-compatible": "^3.0.110",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "ai": "^7.1.16",

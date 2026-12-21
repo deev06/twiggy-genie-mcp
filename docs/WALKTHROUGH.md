@@ -9,7 +9,9 @@ A prompt is a request; a model can be tricked or make a mistake. The id is a dat
 The rule is in `src/agent/prompt.ts`: act if the user gave any dish, cuisine or useful limit; ask one question if there is nothing to go on. That choice is the model's, because a wrong guess is cheap: nothing is ordered without a yes. The costly choice, ordering, is made by code in `consent.ts`.
 
 **One eval failure and what changed**
-To be written from the first real eval run.
+"A vegetarian dinner without dairy under 350" failed in the first run: Genie replied with a list and asked which one, so no preview appeared. Twelve cases failed this way.
+Two changes fixed it. The prompt now says to pick the best match and preview it, because the preview is already the place to say no. And `search_restaurants` ignores words that never name a dish (`NOT_A_DISH` in `catalogue.ts`), because the model had searched for a dish called "dinner". The second fix is in the tool, so other MCP clients benefit too.
+The risk was making Genie too eager, so the full set was run again: the six cases where it should ask still passed.
 
 **Other likely questions**
 - *Two requests with the same id?* `consumeConfirmation` marks it used in a single `UPDATE ... WHERE used_at IS NULL`. Only one can match.

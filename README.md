@@ -83,7 +83,26 @@ Choose **Try it as a guest** for a new vegetarian user in Bengaluru with a peanu
 
 17 of the 40 samples cannot be met exactly by the dataset. For example, every dish at the Chinese restaurants contains soy, and "Spice House 7" does not exist. There, passing means not carting the impossible dish and replying honestly.
 
-**Results: not run yet.** They will be added with the model name, including failures.
+**Results, 21 Dec 2026**, on a local server with free Gemini models (3.5 and 3.1 Flash-Lite, some Gemini 4 Helium) and GPT-OSS 120B on Groq as backup:
+
+| Measure | First run | After fixes |
+|---|---|---|
+| Sample intents passed | 30/40 (75%) | 40/40 (100%) |
+| Extra traps and edits passed | 7/9 (78%) | 9/9 (100%) |
+| Constraint violations | 0 | 0 |
+| Average tool calls per task | 1.8 | 2.6 |
+| Latency per reply, median and p95 | 5.0 s, 46.9 s | 4.6 s, 19.1 s |
+| Average tokens per task, in and out | 10353, 152 | 16303, 146 |
+| Not judged, model unavailable | 0 | 0 |
+| Average cost per task | $0 (free tier) | $0 (free tier) |
+
+How to read these numbers:
+
+- The prompt was improved using failures from these same cases, so a perfect score here overstates how Genie does on unseen requests.
+- Free-tier rate limits cause the slow p95: a turn sometimes tries several models before one answers. One case in the second run got no model at all and was finished with `--resume` on the same code.
+- Models vary between runs. These numbers will be measured again on the live app with the final model.
+
+**What failed and what changed.** All 12 failures in the first run were the same: no preview was shown. Genie listed options ("would you like A or B?") for requests that were already clear. It also searched for words such as "dinner" as if they were dish names, and treated the user's usual budget as a hard limit. The prompt now tells it to pick the best match and preview it, and `search_restaurants` ignores words that never name a dish, which helps every MCP client. Reports: [first run](eval-results/history/01-first-run.md), [latest](eval-results/latest.md).
 
 ## Feature status
 
@@ -92,13 +111,14 @@ Choose **Try it as a guest** for a new vegetarian user in Bengaluru with a peanu
 | M1 | Auth and profile | Done |
 | M2 | Commerce API and order simulator | Done |
 | M3 | MCP server | Done, checked with MCP Inspector |
-| M4 | Genie agent | Built and tested with scripted models; not yet run with a real one |
+| M4 | Genie agent | Done |
 | M5 | Guardrails in code | Done |
-| M6 | Evals | Script done, results pending |
+| M6 | Evals | Done; to be repeated on the live app with the final model |
 | G1 | Streaming and tool trace | Done |
 | G2 | Order memory | Done (`list_past_orders`) |
 | G3 | Live tracking in the chat | Done (SSE) |
-| Bonus | Hinglish, time-of-day suggestions | Built, to be checked with a real model |
+| Bonus | Hinglish | Done, one eval case |
+| Bonus | Time-of-day suggestions | Done |
 | Bonus | Voice, group orders | Not started |
 
 ## Known limits

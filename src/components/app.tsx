@@ -54,6 +54,7 @@ function Ordering({ account, onAccount }: { account: Account; onAccount: (a: Acc
           <span>{profile.city}, {DIET_TEXT[profile.diet]}{profile.allergens.length > 0 && `, no ${profile.allergens.join(", ").replaceAll("_", " ")}`}</span>
         </button>
         <nav>
+          <a href="/trick">Try to trick Genie</a>
           <button onClick={() => setDialog("connect")}>Use in Claude</button>
           <button onClick={logOut}>Log out</button>
         </nav>

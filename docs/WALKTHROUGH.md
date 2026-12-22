@@ -18,3 +18,6 @@ The risk was making Genie too eager, so the full set was run again: the six case
 - *How is injection handled?* The text is never sent. Filtering for bad phrases would miss new wording.
 - *What if the model provider goes down?* `runStep` tries the next one, keeping the tool results so far.
 - *What is the weakest point?* An outside MCP client can claim its user said yes. See Known limits in the README.
+
+**A live demo for the interview**
+Open `/trick` and choose "Run all 10 attacks". Each one is in `src/agent/attacks.ts` and plays a fooled assistant through the real MCP tools. `tests/integration/attacks.test.ts` runs the same attacks in CI, so a change that weakens a rule fails the build.

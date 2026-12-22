@@ -5,6 +5,8 @@ Order food from any AI assistant over MCP, or from Genie, Twiggy's own chat. Bui
 **Live app:** https://twiggy-genie-mcp.vercel.app
 **MCP endpoint:** `https://twiggy-genie-mcp.vercel.app/mcp`
 
+**Try to trick Genie:** https://twiggy-genie-mcp.vercel.app/trick runs 10 attacks live, such as talking past an allergy, a fake confirmation id or instructions hidden in a restaurant, and shows the tool calls and the rule that stopped each one.
+
 The idea behind it: **the model suggests, code decides.** Allergens, diet, budget and confirmation are enforced in the commerce layer, so they hold for Genie, Claude, Cursor or a script. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Get a test token
@@ -112,7 +114,7 @@ How to read these numbers:
 |---|---|---|
 | M1 | Auth and profile | Done |
 | M2 | Commerce API and order simulator | Done |
-| M3 | MCP server | Done, checked with MCP Inspector |
+| M3 | MCP server | Done, checked with MCP Inspector and Claude Desktop |
 | M4 | Genie agent | Done |
 | M5 | Guardrails in code | Done |
 | M6 | Evals | Done; to be repeated on the live app with the final model |
@@ -121,6 +123,7 @@ How to read these numbers:
 | G3 | Live tracking in the chat | Done (SSE) |
 | Bonus | Hinglish | Done, one eval case |
 | Bonus | Time-of-day suggestions | Done |
+| Extra | "Try to trick Genie" page | Done: 10 live attacks, plus a box to test any reply against the consent check |
 | Bonus | Voice, group orders | Not started |
 
 ## Known limits
@@ -134,6 +137,6 @@ How to read these numbers:
 
 | Date | Tool | Used for |
 |---|---|---|
-| 21 Dec 2026 | Claude Code (Claude Opus 5.5) | Planning, dataset analysis, and writing the code, tests and docs from the brief, under Deev's direction and review |
+| 21 to 22 Dec 2026 | Claude Code (Claude Opus 5.5) | Planning, dataset analysis, and writing the code, tests and docs from the brief, under Deev's direction and review |
 
 Commits written with Claude carry a `Co-Authored-By` line.

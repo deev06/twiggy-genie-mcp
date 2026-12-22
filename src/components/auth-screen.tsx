@@ -32,6 +32,7 @@ export function AuthScreen({ onDone }: { onDone: (a: Account) => void }) {
         <blockquote>
           <p>Kuch spicy mangwao, 300 ke andar, no peanuts</p>
         </blockquote>
+        <a className="pitch-link" href="/trick">Try to trick Genie into breaking the rules</a>
       </section>
       <section className="panel">
         <button className="primary wide" disabled={busy} onClick={() => run("/api/auth/demo")}>Try it as a guest</button>

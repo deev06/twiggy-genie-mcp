@@ -7,6 +7,7 @@ import { Bill } from "./bill";
 import { Chat } from "./chat";
 import { api, type Account } from "./client";
 import { ConnectDialog, ProfileDialog } from "./dialogs";
+import { OrdersPanel } from "./orders-panel";
 import { Tracker } from "./tracker";
 
 export function App() {
@@ -21,20 +22,26 @@ function Ordering({ account, onAccount }: { account: Account; onAccount: (a: Acc
   const [cart, setCart] = useState<CartOutput | null>(null);
   const [order, setOrder] = useState<OrderOutput | null>(null);
   const [news, setNews] = useState<OrderOutput | null>(null); // a status change to announce in the chat
+  const [history, setHistory] = useState<OrderOutput[]>([]);
   const [dialog, setDialog] = useState<"profile" | "connect" | null>(null);
 
   const refreshCart = useCallback(() => { api<CartOutput>("/api/cart").then(setCart, () => {}); }, []);
-  useEffect(() => {
-    refreshCart();
+  const refreshHistory = useCallback(() => {
     api<HistoryOutput>("/api/orders").then(({ orders }) => {
+      setHistory(orders);
       const latest = orders[0];
       if (latest && !["DELIVERED", "CANCELLED"].includes(latest.status)) setOrder(latest);
     }, () => {});
-  }, [refreshCart]);
+  }, []);
+  useEffect(() => { refreshCart(); refreshHistory(); }, [refreshCart, refreshHistory]);
+  const onPlaced = useCallback((o: OrderOutput) => { setOrder(o); refreshHistory(); }, [refreshHistory]);
 
   const onStatus = useCallback((next: OrderOutput) => {
     setOrder((prev) => {
-      if (prev?.order_id === next.order_id && prev.status !== next.status) setNews(next);
+      if (prev?.order_id === next.order_id && prev.status !== next.status) {
+        setNews(next);
+        setHistory((h) => h.map((o) => (o.order_id === next.order_id ? next : o)));
+      }
       return next;
     });
   }, []);
@@ -59,10 +66,11 @@ function Ordering({ account, onAccount }: { account: Account; onAccount: (a: Acc
           <button onClick={logOut}>Log out</button>
         </nav>
       </header>
-      <Chat name={account.name} cart={cart} news={news} onCart={setCart} onOrder={setOrder} onStopped={refreshCart} />
+      <Chat name={account.name} cart={cart} news={news} onCart={setCart} onOrder={onPlaced} onStopped={refreshCart} />
       <aside className="side" aria-label="Your order">
         {order && <Tracker order={order} onChange={onStatus} />}
         <Bill cart={cart} onCart={setCart} />
+        <OrdersPanel orders={history} cart={cart} onCart={setCart} onOrder={onPlaced} />
       </aside>
       {dialog === "profile" && <ProfileDialog account={account} onClose={() => setDialog(null)}
         onSaved={(a) => { onAccount(a); refreshCart(); setDialog(null); }} />}

@@ -150,7 +150,8 @@ code { overflow-wrap: anywhere; }
   .topbar .diet-summary { order: 3; width: 100%; font-size: .9375rem; }
   .messages { padding: 20px 16px; }
   .side { grid-row: 2; grid-column: 1; align-self: start; padding: 0; gap: 0; max-height: 38dvh; z-index: 1; }
-  .side:has(.bill-empty):not(:has(.tracker)) { display: none; }
+  .side:has(.bill-empty):not(:has(.tracker)):not(:has(.history)) { display: none; }
+  .side .bill:has(.bill-empty) { display: none; }
   .shell:has(.side) { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); }
   .chat { grid-row: 3; }
   .bill { padding: 12px 16px 24px; }
@@ -205,3 +206,15 @@ code { overflow-wrap: anywhere; }
   .attacks > li { grid-template-columns: 1fr; }
   .attacks > li > button { grid-column: 1; grid-row: auto; justify-self: start; }
 }
+
+/* Past orders and "Order again" */
+.again { order: -1; scroll-margin: 8px; display: grid; gap: 10px; padding: 20px; background: var(--plate); border-left: 6px solid var(--leaf); }
+.again h2 { font-size: 1.25rem; }
+.history h2 { font-size: 1.25rem; margin-bottom: 4px; }
+.history li { padding: 12px 0; border-bottom: 1px solid var(--rule); display: grid; gap: 2px; }
+.history p { color: var(--ink-soft); font-size: .9375rem; }
+.history-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.history-line span, .history strong { font-variant-numeric: tabular-nums; }
+.muted { color: var(--ink-soft); font-size: .875rem; }
+.history .link { padding: 4px 0; font-weight: 600; }
+@media (max-width: 900px) { .side .history, .side .again { padding: 12px 16px; background: var(--plate); } }

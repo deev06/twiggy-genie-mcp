@@ -119,7 +119,7 @@ How to read these numbers:
 | M5 | Guardrails in code | Done |
 | M6 | Evals | Done; to be repeated on the live app with the final model |
 | G1 | Streaming and tool trace | Done |
-| G2 | Order memory | Done (`list_past_orders`) |
+| G2 | Order memory | Done: Genie knows "my usual" (`list_past_orders`), and the app lists past orders with an **Order again** button that re-checks every dish and asks for a yes |
 | G3 | Live tracking in the chat | Done (SSE) |
 | Bonus | Hinglish | Done, one eval case |
 | Bonus | Suggestions by time of day and weather | Done (Open-Meteo, no key; Genie works without it) |

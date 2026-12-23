@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, ne } from "drizzle-orm";
 import type { MenuOutput, SearchInput, SearchOutput } from "@/contract";
 import { getDb } from "@/db";
 import { dishes, restaurants, type Dish, type Profile, type Restaurant } from "@/db/schema";
@@ -34,9 +34,15 @@ const NOT_A_DISH = new Set(`a an the some any something for from with without an
   food dish dishe meal item option restaurant place please order get want breakfast lunch dinner snack brunch supper
   vegetarian vegan jain eggetarian friendly gluten dairy lactose soy peanut nut allergy allergic free safe
   spicy mild light hot cheap best good nice tasty popular top rated quick fast nearby budget`.split(/\s+/));
+/** Everyday words, Hindi included, for something the menu names another way. */
+const SAME_AS: Record<string, string> = Object.fromEntries([
+  ...["sweet", "sweets", "meetha", "mitha", "meetha", "mithai", "desert", "deserts", "मीठा", "मीठे", "मीठी", "मीठापन", "मिठाई", "डेजर्ट", "डेज़र्ट"]
+    .map((w) => [w, "dessert"]),
+]);
 /** Lowercase words, plurals trimmed, so "biryanis" finds "Biryani". */
 function words(text: string) {
-  return (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
+  return (text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [])
+    .map((w) => SAME_AS[w] ?? w)
     .map((w) => (w.length > 3 ? w.replace(/s$/, "") : w)).filter((w) => !NOT_A_DISH.has(w));
 }
 const hasAll = (haystack: string[], needles: string[]) => needles.every((n) => haystack.includes(n));
@@ -91,6 +97,12 @@ export async function searchRestaurants(userId: string, input: SearchInput): Pro
         .map(({ r }) => ({ restaurant_id: r.id, name: r.name }))
     : [];
 
+  // Nothing here: say where it does exist, so "none in Mumbai" is not mistaken for "none anywhere".
+  const elsewhere = !matched.length && (wanted.length || cuisine.length)
+    ? await citiesWith(profile.city, (dishName, r) => hasAll(words(r.cuisine), cuisine)
+        && hasAll([...words(dishName), ...words(r.cuisine)], wanted))
+    : [];
+
   return {
     total_matching_dishes: matched.length,
     restaurants: group(matched, profile, input.sort, input.limit ?? 5),
@@ -98,9 +110,18 @@ export async function searchRestaurants(userId: string, input: SearchInput): Pro
     similar_restaurants: similar,
     alternatives: matched.length ? [] : group(safeOthers, profile, input.sort, 3),
     available_cuisines: [...new Set(cityRestaurants.filter((r) => acceptsOrders(r)).map((r) => r.cuisine))].sort(),
+    found_in_other_cities: elsewhere,
     note: matched.length ? undefined
-      : "Nothing matched. Tell the user plainly, then offer an alternative without relaxing their diet or allergens.",
+      : "Nothing matched. Tell the user plainly, then offer an alternative without relaxing their diet or allergens."
+        + (elsewhere.length ? ` It does exist in ${elsewhere.join(", ")}: say so. Orders come only from the user's own city, which they can change in their profile.` : ""),
   };
+}
+
+/** Other cities with a matching dish at a restaurant taking orders. Used only when the user's city has none. */
+async function citiesWith(own: string, matches: (dishName: string, r: Restaurant) => boolean) {
+  const rows = await getDb().select({ name: dishes.name, restaurant: restaurants }).from(dishes)
+    .innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id)).where(ne(restaurants.city, own));
+  return [...new Set(rows.filter((x) => acceptsOrders(x.restaurant) && matches(x.name, x.restaurant)).map((x) => x.restaurant.city))].sort();
 }
 
 function group(hits: Hit[], profile: Profile, sort: SearchInput["sort"] = "rating", limit: number) {

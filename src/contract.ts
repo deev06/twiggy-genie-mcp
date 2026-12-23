@@ -60,6 +60,7 @@ export const searchOutput = z.object({
   similar_restaurants: z.array(z.object({ restaurant_id: z.string(), name: z.string() })),
   alternatives: z.array(restaurantWithDishes).describe("Only when nothing matched: safe dishes within the price, time and spice limits, but NOT what was asked for. Say so"),
   available_cuisines: z.array(z.string()).describe("Cuisines open in this user's city"),
+  found_in_other_cities: z.array(z.string()).describe("Only when nothing matched here: cities that do have it. The user can only order in their own city").default([]),
   note: z.string().optional(),
 });
 export const menuOutput = z.object({

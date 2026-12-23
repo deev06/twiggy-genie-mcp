@@ -5,6 +5,7 @@ import { confirmations, dishes, orderEvents, orders, restaurants } from "@/db/sc
 import { getProfile, logIn, signUp, updateProfile, userIdForToken } from "@/services/auth";
 import { addToCart, clearCart, updateCartItem, viewCart } from "@/services/cart";
 import { cancelOrder, listPastOrders, placeOrder, previewOrder, trackOrder } from "@/services/orders";
+import { searchRestaurants } from "@/services/catalogue";
 import { rateLimit } from "@/services/rate-limit";
 import { newUser, useDatabase } from "../db";
 
@@ -196,3 +197,20 @@ describe("after ordering", () => {
     expect(usual).toEqual([expect.objectContaining({ dish_id: DOSA, times_ordered: 2, orderable: true })]);
   });
 });
+
+describe("search words", () => {
+  it.each(["sweet", "meetha", "मीठा", "deserts", "something sweet"])("'%s' finds desserts", async (query) => {
+    const { userId } = await newUser({ diet: "veg", allergens: ["peanut"], city: "Bengaluru" });
+    const r = await searchRestaurants(userId, { query });
+    expect(r.total_matching_dishes).toBeGreaterThan(0);
+    expect(r.restaurants.every((x) => x.cuisine === "Desserts")).toBe(true);
+  });
+  it("names the cities that have it when the user's city has none", async () => {
+    const { userId } = await newUser({ city: "Mumbai" });
+    const r = await searchRestaurants(userId, { cuisine: "Desserts" });
+    expect(r.total_matching_dishes).toBe(0);
+    expect(r.found_in_other_cities).toEqual(["Bengaluru", "Delhi", "Pune"]);
+    expect(r.note).toMatch(/Bengaluru, Delhi, Pune/);
+  });
+});
+

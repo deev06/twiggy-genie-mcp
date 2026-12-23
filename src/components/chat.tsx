@@ -7,7 +7,7 @@ import { api, STATUS_TEXT, streamPost } from "./client";
 import { speak, stopSpeaking, useListening, type VoiceLang } from "./voice";
 
 type ToolStep = { id: string; name: string; args: unknown; ok?: boolean; data?: any; ms?: number };
-type Message = { role: "user" | "genie" | "news"; text: string; steps: ToolStep[]; failed?: boolean };
+type Message = { role: "user" | "genie" | "news"; text: string; steps: ToolStep[]; failed?: boolean; retry?: string };
 
 const blank = (role: Message["role"], text = ""): Message => ({ role, text, steps: [] });
 
@@ -91,7 +91,11 @@ export function Chat({ name, cart, news, onCart, onOrder, onStopped, onTurnEnd }
         reply((m) => ({ ...m, text: `${(kept + step).trim()}${kept + step ? "\n\n" : ""}Stopped. Nothing was ordered. Say or type it again.`, failed: true }));
         onStopped(); // a dish may have been added before the stop, so the bill is reloaded
       } else {
-        reply((m) => ({ ...m, text: (e as Error).message, failed: true }));
+        // The browser lost the connection (Safari calls it "Load failed"). The server stops when that
+        // happens and saves nothing, so sending the same message again is safe.
+        reply((m) => ({ ...m, failed: true, retry: text,
+          text: "The connection dropped before Genie could answer. Nothing was ordered." }));
+        onStopped(); // a dish may have been added before the drop
       }
     }
     turn.current = null;
@@ -131,6 +135,9 @@ export function Chat({ name, cart, news, onCart, onOrder, onStopped, onTurnEnd }
           <article key={i} className={`message ${m.role}${m.failed ? " failed" : ""}`}>
             {m.steps.length > 0 && <Trace steps={m.steps} />}
             {m.text ? <p>{m.text.replaceAll("**", "")}</p> : m.role === "genie" && busy && i === messages.length - 1 && <p className="thinking">Genie is on it…</p>}
+            {m.retry && i === messages.length - 1 && !busy && (
+              <button className="secondary retry" onClick={() => send(m.retry!)}>Try again</button>
+            )}
           </article>
         ))}
         {previewTotal !== null && !busy && (

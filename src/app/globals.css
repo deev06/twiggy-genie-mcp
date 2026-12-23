@@ -220,3 +220,4 @@ code { overflow-wrap: anywhere; }
 @media (max-width: 900px) { .side .history, .side .again { padding: 12px 16px; background: var(--plate); } }
 .history .cancelled > .history-line:first-child, .history .cancelled > p { text-decoration: line-through; text-decoration-color: var(--ink-soft); }
 .cancel-tag { color: var(--chilli); font-weight: 600; }
+.message .retry { margin-top: 12px; min-height: 44px; }

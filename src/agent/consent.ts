@@ -10,11 +10,11 @@ const YES = new Set([
 ]);
 const YES_PHRASES = [
   /\bgo ahead\b/, /\bplace (it|the order|my order|order)\b/, /\border (it|kar|karo|kardo|this|that|now)\b/, /\bdo it\b/,
-  /\b(kar|kr) ?(do|de|dijiye)\b/, /\blooks good\b/, /\bsounds good\b/, /\bbook it\b/, /कर ?(दो|दीजिए)/, /\bmanga (do|lo)\b/,
+  /\b(kar|kr) ?(do|de|dijiye)\b/, /\blooks good\b/, /\bsounds good\b/, /\bbook it\b/, /कर ?(दो|दीजिए)/, /\bmanga (do|lo)\b/, /\bmang(w)?a ?(do|dijiye)\b/, /\bmang(w)?ao\b/, /मंग(वा)? ?(दो|दीजिए)/, /मंगवाओ/,
 ];
 const FILLER = new Set(("please pls plz thanks thank you genie it the this that my order place go ahead now do good great looks sounds "
   + "all fine i am sure want to ji bhai yaar kar kr do de karo kardo dijiye hai h is right book manga lo abhi "
-  + "है कर दो दीजिए ऑर्डर ऑडर अभी जी").split(" "));
+  + "mangwa mangwado mangwao mangao mangado है कर दो दीजिए ऑर्डर ऑडर अभी जी मंगवा मंगवाओ मंगा").split(" "));
 
 export function isClearYes(text: string) {
   if (text.includes("?") || /^\s*(is|are|am|kya)\b/i.test(text)) return false; // a question, with or without the mark

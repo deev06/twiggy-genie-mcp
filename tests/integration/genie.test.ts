@@ -143,6 +143,18 @@ describe("robustness", () => {
     expect(events.some((e) => e.type === "done")).toBe(false);
     expect((await latestChat(userId)).messages).toEqual([]);
   });
+  it("keeps the preview approvable after an unclear reply, so the next yes still works", async () => {
+    const { userId } = await newUser();
+    let chatId = "";
+    const a = scripted(`mock${names++}`, [{ calls: [["add_to_cart", { dish_id: "D0001" }], ["preview_order", {}]] }, { text: "Order it?" }]);
+    await runTurn({ userId, text: "a dosa", providers: [a.provider], emit: (e) => { if (e.type === "chat") chatId = e.chat_id; } });
+    const b = scripted(`mock${names++}`, [{ text: "Shall I place it?" }]);
+    await runTurn({ userId, chatId, text: "aa kar order", providers: [b.provider], emit: () => {} }); // misheard: not a yes
+    const events: GenieEvent[] = [];
+    const c = scripted(`mock${names++}`, [{ calls: [["place_order", {}]] }, { text: "Placed." }]);
+    await runTurn({ userId, chatId, text: "haan kar do", providers: [c.provider], emit: (e) => events.push(e) });
+    expect(events.some((e) => e.type === "order")).toBe(true);
+  });
   it("does not open another user's chat", async () => {
     const [a, b] = [await newUser(), await newUser()];
     const { chatId } = await turn(a.userId, "hi", [{ text: "hi" }]);

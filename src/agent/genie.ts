@@ -149,7 +149,9 @@ export async function runTurn(o: {
 
   const usage: Usage = { input_tokens: 0, output_tokens: 0, cost_usd: 0, tool_calls: 0, latency_ms: 0, models: [] };
   const produced: ModelMessage[] = [];
-  let pending: Pending | null = null;
+  // A preview the user has not answered yet stays approvable until the cart changes or it expires.
+  // Without this, one unclear reply ("aa kar order", misheard) would make every later yes fail.
+  let pending: Pending | null = confirmed ? null : waiting;
   let previewShown: PreviewOutput | null = null;
   let placed = false;
   const tools = await connectTools(userId);

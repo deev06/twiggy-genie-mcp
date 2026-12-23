@@ -7,6 +7,7 @@ import { AppError } from "@/lib/errors";
 import { newId } from "@/lib/ids";
 import { getProfile } from "@/services/auth";
 import { viewCart } from "@/services/cart";
+import { getWeather } from "@/services/weather";
 import { isClearYes } from "./consent";
 import { configuredProviders, withoutReasoning, type Provider } from "./models";
 import { systemPrompt, type Pending } from "./prompt";
@@ -160,7 +161,8 @@ export async function runTurn(o: {
 
   try {
     const [profile, cart] = await Promise.all([getProfile(userId), viewCart(userId)]);
-    const system = systemPrompt({ profile, cart, pending: waiting, confirmed });
+    const weather = await getWeather(profile.city);
+    const system = systemPrompt({ profile, cart, pending: waiting, confirmed, weather });
     const base: ModelMessage[] = [...toModelMessages(history), { role: "user", content: text }];
 
     for (let step = 0; ; step++) {

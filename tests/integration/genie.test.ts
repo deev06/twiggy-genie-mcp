@@ -1,6 +1,6 @@
 /** Genie with scripted models, including ones that misbehave on purpose. */
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { latestChat, runTurn, type GenieEvent } from "@/agent/genie";
 import type { Provider } from "@/agent/models";
 import { viewCart } from "@/services/cart";
@@ -8,6 +8,7 @@ import { listPastOrders } from "@/services/orders";
 import { newUser, useDatabase } from "../db";
 
 useDatabase("genie");
+vi.mock("@/services/weather", () => ({ getWeather: async () => null })); // no network in tests
 type Say = { text?: string; thinks?: boolean; calls?: [name: string, args: object][]; fail?: "before" | "midway" };
 
 function scripted(name: string, script: Say[]) {

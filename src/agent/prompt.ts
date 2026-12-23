@@ -1,9 +1,12 @@
 import type { CartOutput } from "@/contract";
 import type { Profile } from "@/db/schema";
+import type { Weather } from "@/services/weather";
 
 export type Pending = { confirmation_id: string; expires_at: string; total: number; second: boolean };
 
-function mealTime(hour: number) {
+export type Meal = "breakfast" | "lunch" | "evening snacks" | "dinner" | "late night";
+
+function mealTime(hour: number): Meal {
   if (hour >= 5 && hour < 11) return "breakfast";
   if (hour < 16 && hour >= 11) return "lunch";
   if (hour >= 16 && hour < 19) return "evening snacks";
@@ -16,7 +19,7 @@ export function istNow(now = new Date()) {
   return { time, meal: mealTime(hour) };
 }
 
-export function systemPrompt(o: { profile: Profile; cart: CartOutput; pending: Pending | null; confirmed: boolean; now?: Date }) {
+export function systemPrompt(o: { profile: Profile; cart: CartOutput; pending: Pending | null; confirmed: boolean; weather?: Weather | null; now?: Date }) {
   const { profile, cart } = o;
   const { time, meal } = istNow(o.now);
   const state = !o.pending ? "No preview is waiting for an answer."
@@ -26,7 +29,7 @@ export function systemPrompt(o: { profile: Profile; cart: CartOutput; pending: P
 
 USER
 Diet: ${profile.diet}. Allergies: ${profile.allergens.join(", ") || "none"}. City: ${profile.city}. Usual budget: ${profile.budget ? `₹${profile.budget} (a guide, not a limit: never use it as max_price or max_total; the tools ask for a second yes when it is passed)` : "not set"}.
-It is ${time} in India (${meal} time).
+It is ${time} in India (${meal} time).${o.weather ? ` Weather in ${o.weather.city}: ${o.weather.tempC}°C, ${o.weather.text}.` : ""}
 
 CART NOW
 ${cart.items.length ? JSON.stringify({ restaurant: cart.restaurant, items: cart.items.map(({ dish_id, name, quantity, price, spice_level }) => ({ dish_id, name, quantity, price, spice_level })), total: cart.total, max_total: cart.max_total }) : "Empty."}
@@ -37,6 +40,7 @@ ASK OR ACT
 - Ask exactly one short question, and call no tools, when there is nothing to go on ("something nice", "I'm hungry"), or when a message refers to a dish and the cart is empty ("make it two").
 - Do not ask which of several matching dishes, sizes or restaurants the user wants. Take the best rated one that fits. The preview is where they say yes or ask for something else.
 - Example: "a vegetarian dinner under 350" means search with max_price 350, add the best result with max_total 350, preview, then show it. Not: "Would you like A or B?"
+- When the user leaves the choice to you ("anything", "surprise me", "what should I eat"), let the time of day and the weather guide it, and say so in a few words: something hot in rain, something light in heat. Do not mention the weather otherwise.
 - Never ask about diet, allergies, city or address. You already know them.
 
 ORDERING

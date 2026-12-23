@@ -12,7 +12,7 @@ export type VoiceLang = "en-IN" | "hi-IN";
 type Recognition = {
   lang: string; interimResults: boolean; continuous: boolean;
   onresult: (e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void;
-  onerror: (e: { error: string }) => void; onend: () => void; start: () => void; abort: () => void;
+  onerror: (e: { error: string }) => void; onend: () => void; start: () => void; stop: () => void; abort: () => void;
 };
 const RecognitionClass = () => (typeof window === "undefined" ? undefined
   : ((window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition) as (new () => Recognition) | undefined);
@@ -32,6 +32,7 @@ export function useListening(lang: VoiceLang, onHeard: (text: string) => void) {
   const [error, setError] = useState("");
   const active = useRef<Recognition | null>(null);
   const discard = useRef(false);
+  const latest = useRef(""); // everything heard so far, including words not yet final
   const heard = useRef(onHeard);
   heard.current = onHeard;
   useEffect(() => setSupported(Boolean(RecognitionClass())), []);
@@ -46,20 +47,24 @@ export function useListening(lang: VoiceLang, onHeard: (text: string) => void) {
     rec.continuous = false;
     let final = "";
     discard.current = false;
+    latest.current = "";
     rec.onresult = (e) => {
       let partial = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i]!;
         if (r.isFinal) final += r[0].transcript; else partial += r[0].transcript;
       }
-      setInterim(final + partial);
+      latest.current = final + partial;
+      setInterim(latest.current);
     };
     rec.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") setError(MIC_ERRORS[e.error] ?? "Could not hear that. Try again."); };
     rec.onend = () => {
       active.current = null;
       setListening(false);
       setInterim("");
-      if (final.trim() && !discard.current) heard.current(final.trim());
+      // After Done, words still being recognised count too, so nothing said is lost.
+      const text = (final.trim() || latest.current.trim());
+      if (text && !discard.current) heard.current(text);
     };
     setError("");
     active.current = rec;
@@ -69,7 +74,9 @@ export function useListening(lang: VoiceLang, onHeard: (text: string) => void) {
 
   /** Stops listening and throws away anything heard, so nothing is sent. */
   const cancel = useCallback(() => { discard.current = true; active.current?.abort(); }, []);
-  return { supported, listening, interim, error, start, cancel };
+  /** Stops listening and sends what was heard, for when background noise keeps it listening. */
+  const done = useCallback(() => { discard.current = false; active.current?.stop(); }, []);
+  return { supported, listening, interim, error, start, cancel, done };
 }
 
 /** Text that reads naturally aloud: rupees, not "₹"; no markdown symbols. */

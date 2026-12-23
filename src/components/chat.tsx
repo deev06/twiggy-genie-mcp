@@ -144,7 +144,7 @@ export function Chat({ name, cart, news, onCart, onOrder, onStopped }: {
         <div ref={end} />
       </div>
       {voice.error && <p className="error composer-note" role="alert">{voice.error}</p>}
-      {voice.listening && <p className="composer-note hint-line" aria-live="polite">Listening. It sends when you stop talking. Tap ✕ to cancel if it heard you wrong.</p>}
+      {voice.listening && <p className="composer-note hint-line" aria-live="polite">Listening. Tap Done when you have finished, or just stop talking. Tap ✕ to cancel if it heard you wrong.</p>}
       <form className="composer" onSubmit={submit}>
         {voice.supported && (
           <button type="button" className={`mic${voice.listening ? " on" : ""}`} disabled={busy}
@@ -159,7 +159,9 @@ export function Chat({ name, cart, news, onCart, onOrder, onStopped }: {
           aria-label="Message Genie" readOnly={voice.listening} autoFocus />
         {busy || speaking
           ? <button type="button" className="secondary stop" onClick={stopGenie}>Stop</button>
-          : <button className="primary" disabled={!draft.trim() || voice.listening}>Send</button>}
+          : voice.listening
+            ? <button type="button" className="primary" onClick={voice.done}>Done</button>
+            : <button className="primary" disabled={!draft.trim()}>Send</button>}
       </form>
       <div className="voice-options">
         <label><input type="checkbox" checked={speakReplies} onChange={(e) => setSpeakReplies(e.target.checked)} /> Read replies aloud</label>

@@ -1,5 +1,6 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { bearer } from "@/lib/http";
+import { normaliseRpc } from "@/mcp/aliases";
 import { createMcpServer } from "@/mcp/server";
 import { userIdForToken } from "@/services/auth";
 
@@ -22,7 +23,9 @@ export async function POST(req: Request) {
     if (!userId) return rpcError(401, "A valid bearer token is required.", { "WWW-Authenticate": 'Bearer realm="twiggy"' });
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     await createMcpServer(userId).connect(transport);
-    const res = await transport.handleRequest(req);
+    let body: unknown;
+    try { body = await req.json(); } catch { return rpcError(400, "Send a JSON-RPC body."); }
+    const res = await transport.handleRequest(req, { parsedBody: normaliseRpc(body) });
     for (const [name, value] of Object.entries(CORS)) res.headers.set(name, value);
     return res;
   } catch (e) {

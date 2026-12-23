@@ -57,6 +57,17 @@ describe("protocol", () => {
     expect((await call("track_order", { order_id: order.order_id })).status).toBe("PLACED");
     expect((await call("cancel_order", { order_id: order.order_id })).status).toBe("CANCELLED");
   });
+  it("forgives common argument spellings but still applies every rule", async () => {
+    const { call } = await session({ diet: "veg", allergens: ["peanut"] });
+    expect((await call<MenuOutput>("get_menu", { restaurantId: "R001" })).dishes).toHaveLength(25);
+    expect((await call("add_to_cart", { dishId: "D0001", qty: "2" })).total).toBe(686);
+    expect((await call("search_restaurants", { q: "dosa", maxPrice: 300 })).restaurants.flatMap((r: any) => r.dishes).every((d: any) => d.price <= 300)).toBe(true);
+    const nut = (await call<MenuOutput>("get_menu", { id: "R001" })).dishes.find((d) => d.allergens.includes("peanut"));
+    if (nut) expect((await call("add_to_cart", { itemId: nut.dish_id })).error?.code).toBe("ALLERGEN_BLOCKED");
+    const { confirmation_id } = await call("preview_order");
+    expect((await call("place_order", { confirmationId: confirmation_id })).placed).toBe(true);
+    expect((await call("place_order", { id: "made-up" })).error?.code).toBe("CONFIRMATION_INVALID");
+  });
   it("will not order without a confirmation id", async () => {
     const { call } = await session();
     await call("add_to_cart", { dish_id: "D0001" });

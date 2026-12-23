@@ -92,16 +92,61 @@ export function forSpeech(text: string) {
   return text.replace(/₹\s?([\d,]+)/g, "$1 rupees").replace(/[*#_`]/g, "").replace(/\s×\s/g, " ").replace(/\n+/g, ". ");
 }
 
-/** Reads text aloud in the best voice the device has for the language. */
-export function speak(text: string, lang: VoiceLang, onEnd?: () => void) {
+type VoiceInfo = Pick<SpeechSynthesisVoice, "name" | "lang" | "voiceURI" | "localService">;
+
+// Novelty and old voices that ship with some systems and sound robotic.
+const ROBOTIC = /\b(albert|bad news|bahh|bells|boing|bubbles|cellos|zarvox|whisper|trinoids|wobble|jester|organ|superstar|good news|grandma|grandpa|fred|junior|ralph|kathy|eddy|flo|reed|rocko|sandy|shelley|espeak)\b/i;
+
+/**
+ * The device's voices for a language, most natural first. Browsers list every voice they have, and the
+ * first one is often an old robotic one; the natural ones ("Natural", "Neural", Google, "Enhanced") are
+ * usually further down.
+ */
+export function rankVoices<V extends VoiceInfo>(voices: V[], lang: VoiceLang): V[] {
+  const base = lang.slice(0, 2);
+  const score = (v: V) => {
+    const name = v.name.toLowerCase();
+    let n = 0;
+    if (v.lang.replace("_", "-") === lang) n += 3; // Indian English over US or UK
+    if (/natural|neural/.test(name)) n += 6;
+    if (/google/.test(name)) n += 4;
+    if (/enhanced|premium|siri/.test(name)) n += 3;
+    if (!v.localService) n += 1; // online voices are usually the newer ones
+    if (ROBOTIC.test(name)) n -= 10;
+    return n;
+  };
+  const ranked = voices.filter((v) => v.lang.replace("_", "-").startsWith(base))
+    .map((v) => ({ v, n: score(v) })).sort((a, b) => b.n - a.n || a.v.name.localeCompare(b.v.name)).map((x) => x.v);
+  const pleasant = ranked.filter((v) => !ROBOTIC.test(v.name)); // novelty voices are left out of the menu
+  return pleasant.length ? pleasant : ranked;
+}
+
+/** The voices for a language, best first. Browsers load them late, so this updates when they arrive. */
+export function useVoices(lang: VoiceLang) {
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const load = () => setVoices(rankVoices(window.speechSynthesis.getVoices(), lang));
+    load();
+    window.speechSynthesis.addEventListener("voiceschanged", load);
+    return () => window.speechSynthesis.removeEventListener("voiceschanged", load);
+  }, [lang]);
+  return voices;
+}
+
+/** A voice's name without the vendor and language, e.g. "Swara (Natural)". */
+export const shortName = (v: VoiceInfo) =>
+  v.name.replace(/^(Microsoft|Google|Apple)\s+/i, "").replace(/\s+Online/i, "").replace(/\s+-\s+.*$/, "").trim() || v.name;
+
+/** Reads text aloud in the chosen voice, or the most natural one the device has for the language. */
+export function speak(text: string, lang: VoiceLang, onEnd?: () => void, voiceURI?: string) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return onEnd?.();
   const synth = window.speechSynthesis;
   synth.cancel();
   const utterance = new SpeechSynthesisUtterance(forSpeech(text));
   utterance.lang = lang;
-  const voices = synth.getVoices();
-  utterance.voice = voices.find((v) => v.lang === lang) ?? voices.find((v) => v.lang.startsWith(lang.slice(0, 2))) ?? null;
-  utterance.rate = 1.02;
+  const ranked = rankVoices(synth.getVoices(), lang);
+  utterance.voice = ranked.find((v) => v.voiceURI === voiceURI) ?? ranked[0] ?? null;
   utterance.onend = () => onEnd?.();
   utterance.onerror = () => onEnd?.();
   synth.speak(utterance);

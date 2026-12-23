@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { GenieEvent } from "@/agent/genie";
 import type { CartOutput, OrderOutput } from "@/contract";
 import { api, STATUS_TEXT, streamPost } from "./client";
-import { speak, stopSpeaking, useListening, type VoiceLang } from "./voice";
+import { speak, stopSpeaking, useListening, type VoiceLang, useVoices, shortName } from "./voice";
 
 type ToolStep = { id: string; name: string; args: unknown; ok?: boolean; data?: any; ms?: number };
 type Message = { role: "user" | "genie" | "news"; text: string; steps: ToolStep[]; failed?: boolean; retry?: string };
@@ -38,6 +38,14 @@ export function Chat({ name, cart, news, onCart, onOrder, onStopped, onTurnEnd }
   }, []);
   useEffect(() => { localStorage.setItem("genie-speak", speakReplies ? "1" : "0"); if (!speakReplies) stopSpeaking(); }, [speakReplies]);
   useEffect(() => { localStorage.setItem("genie-lang", lang); }, [lang]);
+  const voices = useVoices(lang);
+  const [voiceURI, setVoiceURI] = useState("");
+  useEffect(() => { setVoiceURI(localStorage.getItem(`genie-voice-${lang}`) ?? ""); }, [lang]);
+  function chooseVoice(uri: string) {
+    setVoiceURI(uri);
+    localStorage.setItem(`genie-voice-${lang}`, uri);
+    speak(lang === "hi-IN" ? "नमस्ते, आज क्या खाएँगे?" : "Hi, what are we eating today?", lang, undefined, uri);
+  }
 
   useEffect(() => {
     api<{ chat_id: string | null; messages: { role: string; text: string }[] }>("/api/chat").then((c) => {
@@ -108,7 +116,7 @@ export function Chat({ name, cart, news, onCart, onOrder, onStopped, onTurnEnd }
       setSpeaking(true);
       stillSpeaking.current = true;
       // The mic is not turned on again afterwards: the user taps it when they want to talk.
-      speak(said, lang, () => { stillSpeaking.current = false; setSpeaking(false); });
+      speak(said, lang, () => { stillSpeaking.current = false; setSpeaking(false); }, voiceURI);
     }
   }
 
@@ -176,6 +184,14 @@ export function Chat({ name, cart, news, onCart, onOrder, onStopped, onTurnEnd }
             <option value="hi-IN">हिन्दी</option>
           </select>
         </label>
+        {voices.length > 0 && (
+          <label>Voice
+            <select value={voices.some((v) => v.voiceURI === voiceURI) ? voiceURI : ""} onChange={(e) => chooseVoice(e.target.value)}>
+              <option value="">Most natural ({shortName(voices[0]!)})</option>
+              {voices.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{shortName(v)}</option>)}
+            </select>
+          </label>
+        )}
       </div>
     </main>
   );

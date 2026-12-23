@@ -25,6 +25,8 @@ const MIC_ERRORS: Record<string, string> = {
 };
 
 /** Listens once. Shows words as they are heard, then hands over the final sentence. */
+const QUIET_MS = 1600;
+
 export function useListening(lang: VoiceLang, onHeard: (text: string) => void) {
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
@@ -46,6 +48,7 @@ export function useListening(lang: VoiceLang, onHeard: (text: string) => void) {
     rec.interimResults = true;
     rec.continuous = false;
     let final = "";
+    let quiet: ReturnType<typeof setTimeout> | undefined;
     discard.current = false;
     latest.current = "";
     rec.onresult = (e) => {
@@ -56,9 +59,14 @@ export function useListening(lang: VoiceLang, onHeard: (text: string) => void) {
       }
       latest.current = final + partial;
       setInterim(latest.current);
+      // Some languages, Hindi among them, keep listening after the user stops talking.
+      // So a pause of 1.6 seconds after some words counts as finished, the same as tapping Done.
+      clearTimeout(quiet);
+      if (latest.current.trim()) quiet = setTimeout(() => rec.stop(), QUIET_MS);
     };
     rec.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") setError(MIC_ERRORS[e.error] ?? "Could not hear that. Try again."); };
     rec.onend = () => {
+      clearTimeout(quiet);
       active.current = null;
       setListening(false);
       setInterim("");

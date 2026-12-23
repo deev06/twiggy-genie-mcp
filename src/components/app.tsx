@@ -44,6 +44,7 @@ function Ordering({ account, onAccount }: { account: Account; onAccount: (a: Acc
       }
       return next;
     });
+    setHistory((h) => h.map((o) => (o.order_id === next.order_id ? next : o)));
   }, []);
 
   async function logOut() {
@@ -66,7 +67,7 @@ function Ordering({ account, onAccount }: { account: Account; onAccount: (a: Acc
           <button onClick={logOut}>Log out</button>
         </nav>
       </header>
-      <Chat name={account.name} cart={cart} news={news} onCart={setCart} onOrder={onPlaced} onStopped={refreshCart} />
+      <Chat name={account.name} cart={cart} news={news} onCart={setCart} onOrder={onPlaced} onStopped={refreshCart} onTurnEnd={refreshHistory} />
       <aside className="side" aria-label="Your order">
         {order && <Tracker order={order} onChange={onStatus} />}
         <Bill cart={cart} onCart={setCart} />

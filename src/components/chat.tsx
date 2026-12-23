@@ -11,9 +11,10 @@ type Message = { role: "user" | "genie" | "news"; text: string; steps: ToolStep[
 
 const blank = (role: Message["role"], text = ""): Message => ({ role, text, steps: [] });
 
-export function Chat({ name, cart, news, onCart, onOrder, onStopped }: {
+export function Chat({ name, cart, news, onCart, onOrder, onStopped, onTurnEnd }: {
   name: string; cart: CartOutput | null; news: OrderOutput | null; onCart: (c: CartOutput) => void; onOrder: (o: OrderOutput) => void;
   onStopped: () => void;
+  onTurnEnd: () => void; // an order may have been placed or cancelled, so the history is reloaded
 }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatId, setChatId] = useState<string | null>(null);
@@ -25,7 +26,7 @@ export function Chat({ name, cart, news, onCart, onOrder, onStopped }: {
   const [speakReplies, setSpeakReplies] = useState(false);
   const spokeLast = useRef(false); // the last message was spoken, so answer aloud and listen again
   const [speaking, setSpeaking] = useState(false);
-  const stillSpeaking = useRef(false); // false once Stop is pressed, so Genie does not listen again
+  const stillSpeaking = useRef(false);
   const turn = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const voice = useListening(lang, (heard) => { spokeLast.current = true; send(heard); });
@@ -95,18 +96,15 @@ export function Chat({ name, cart, news, onCart, onOrder, onStopped }: {
     }
     turn.current = null;
     setBusy(false);
+    onTurnEnd();
     const said = (kept + step).trim();
     // A spoken message gets a spoken answer, then Genie listens again, like a phone call.
     // A typed one is read aloud only if the user turned that on.
     if (said && !failed && (byVoice || speakReplies)) {
       setSpeaking(true);
       stillSpeaking.current = true;
-      speak(said, lang, () => {
-        const finished = stillSpeaking.current;
-        stillSpeaking.current = false;
-        setSpeaking(false);
-        if (finished && byVoice) voice.start();
-      });
+      // The mic is not turned on again afterwards: the user taps it when they want to talk.
+      speak(said, lang, () => { stillSpeaking.current = false; setSpeaking(false); });
     }
   }
 

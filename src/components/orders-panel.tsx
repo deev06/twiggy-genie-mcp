@@ -81,11 +81,13 @@ export function OrdersPanel({ orders, cart, onCart, onOrder }: {
           <h2>Your orders</h2>
           <ul>
             {orders.map((o) => (
-              <li key={o.order_id}>
+              <li key={o.order_id} className={o.status === "CANCELLED" ? "cancelled" : undefined}>
                 <div className="history-line"><strong>{o.restaurant}</strong><span>₹{o.total}</span></div>
                 <p>{o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
                 <div className="history-line">
-                  <span className="muted">{when(o.placed_at)}, {STATUS_TEXT[o.status]?.toLowerCase()}</span>
+                  <span className="muted">
+                    {when(o.placed_at)}, {o.status === "CANCELLED" ? <strong className="cancel-tag">cancelled, not charged</strong> : STATUS_TEXT[o.status]?.toLowerCase()}
+                  </span>
                   <button className="link" disabled={busy !== null} onClick={() => orderAgain(o)}>
                     {busy === o.order_id ? "Adding…" : "Order again"}
                   </button>

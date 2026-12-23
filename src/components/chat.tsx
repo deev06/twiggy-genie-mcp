@@ -11,8 +11,9 @@ type Message = { role: "user" | "genie" | "news"; text: string; steps: ToolStep[
 
 const blank = (role: Message["role"], text = ""): Message => ({ role, text, steps: [] });
 
-export function Chat({ name, cart, news, onCart, onOrder }: {
+export function Chat({ name, cart, news, onCart, onOrder, onStopped }: {
   name: string; cart: CartOutput | null; news: OrderOutput | null; onCart: (c: CartOutput) => void; onOrder: (o: OrderOutput) => void;
+  onStopped: () => void;
 }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatId, setChatId] = useState<string | null>(null);
@@ -23,6 +24,9 @@ export function Chat({ name, cart, news, onCart, onOrder }: {
   const [lang, setLang] = useState<VoiceLang>("en-IN");
   const [speakReplies, setSpeakReplies] = useState(false);
   const spokeLast = useRef(false); // the last message was spoken, so answer aloud and listen again
+  const [speaking, setSpeaking] = useState(false);
+  const stillSpeaking = useRef(false); // false once Stop is pressed, so Genie does not listen again
+  const turn = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const voice = useListening(lang, (heard) => { spokeLast.current = true; send(heard); });
 
@@ -62,6 +66,8 @@ export function Chat({ name, cart, news, onCart, onOrder }: {
     let step = "";
     let failed = false;
     const show = () => { const t = kept + step; reply((m) => ({ ...m, text: t })); };
+    const controller = new AbortController();
+    turn.current = controller;
     try {
       await streamPost<GenieEvent>("/api/chat", { chat_id: chatId, message: text }, (e) => {
         if (e.type === "chat") setChatId(e.chat_id);
@@ -76,16 +82,40 @@ export function Chat({ name, cart, news, onCart, onOrder }: {
         else if (e.type === "preview") setPreviewTotal(e.preview.total);
         else if (e.type === "order") { onOrder(e.order); setPreviewTotal(null); }
         else if (e.type === "error") { failed = true; setPreviewTotal(null); reply((m) => ({ ...m, text: e.message, failed: true })); }
-      });
+      }, controller.signal);
     } catch (e) {
       failed = true;
-      reply((m) => ({ ...m, text: (e as Error).message, failed: true }));
+      if (controller.signal.aborted) {
+        setPreviewTotal(null);
+        reply((m) => ({ ...m, text: `${(kept + step).trim()}${kept + step ? "\n\n" : ""}Stopped. Nothing was ordered. Say or type it again.`, failed: true }));
+        onStopped(); // a dish may have been added before the stop, so the bill is reloaded
+      } else {
+        reply((m) => ({ ...m, text: (e as Error).message, failed: true }));
+      }
     }
+    turn.current = null;
     setBusy(false);
     const said = (kept + step).trim();
     // A spoken message gets a spoken answer, then Genie listens again, like a phone call.
     // A typed one is read aloud only if the user turned that on.
-    if (said && !failed && (byVoice || speakReplies)) speak(said, lang, () => { if (byVoice) voice.start(); });
+    if (said && !failed && (byVoice || speakReplies)) {
+      setSpeaking(true);
+      stillSpeaking.current = true;
+      speak(said, lang, () => {
+        const finished = stillSpeaking.current;
+        stillSpeaking.current = false;
+        setSpeaking(false);
+        if (finished && byVoice) voice.start();
+      });
+    }
+  }
+
+  /** Stops whatever Genie is doing: thinking, running tools or talking. */
+  function stopGenie() {
+    turn.current?.abort();
+    stillSpeaking.current = false;
+    setSpeaking(false);
+    stopSpeaking();
   }
   function submit(e: FormEvent) { e.preventDefault(); send(draft); }
 
@@ -114,18 +144,22 @@ export function Chat({ name, cart, news, onCart, onOrder }: {
         <div ref={end} />
       </div>
       {voice.error && <p className="error composer-note" role="alert">{voice.error}</p>}
+      {voice.listening && <p className="composer-note hint-line" aria-live="polite">Listening. It sends when you stop talking. Tap ✕ to cancel if it heard you wrong.</p>}
       <form className="composer" onSubmit={submit}>
         {voice.supported && (
           <button type="button" className={`mic${voice.listening ? " on" : ""}`} disabled={busy}
-            onClick={() => (voice.listening ? voice.stop() : (stopSpeaking(), voice.start()))}
-            aria-label={voice.listening ? "Stop listening" : "Speak your order"} aria-pressed={voice.listening}>
-            <MicIcon />
+            onClick={() => (voice.listening ? voice.cancel() : (stopGenie(), voice.start()))}
+            aria-label={voice.listening ? "Cancel: discard what was heard" : "Speak your order"} aria-pressed={voice.listening}
+            title={voice.listening ? "Cancel" : "Speak"}>
+            {voice.listening ? <CancelIcon /> : <MicIcon />}
           </button>
         )}
         <input value={voice.listening ? voice.interim : draft} onChange={(e) => setDraft(e.target.value)} maxLength={1000}
           placeholder={voice.listening ? (lang === "hi-IN" ? "बोलिए…" : "Listening…") : "Something spicy under ₹300, no peanuts"}
           aria-label="Message Genie" readOnly={voice.listening} autoFocus />
-        <button className="primary" disabled={busy || !draft.trim() || voice.listening}>Send</button>
+        {busy || speaking
+          ? <button type="button" className="secondary stop" onClick={stopGenie}>Stop</button>
+          : <button className="primary" disabled={!draft.trim() || voice.listening}>Send</button>}
       </form>
       <div className="voice-options">
         <label><input type="checkbox" checked={speakReplies} onChange={(e) => setSpeakReplies(e.target.checked)} /> Read replies aloud</label>
@@ -160,6 +194,14 @@ function describe({ name, args, ok, data }: ToolStep): string {
     case "list_past_orders": return "Looked at your past orders";
     default: return name;
   }
+}
+
+function CancelIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  );
 }
 
 function MicIcon() {

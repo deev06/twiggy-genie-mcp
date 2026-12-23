@@ -12,8 +12,8 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
 }
 
 /** Reads a Server-Sent Events reply to a POST, which EventSource cannot do. */
-export async function streamPost<T>(path: string, body: unknown, onEvent: (event: T) => void) {
-  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+export async function streamPost<T>(path: string, body: unknown, onEvent: (event: T) => void, signal?: AbortSignal) {
+  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
   if (!res.ok || !res.body) {
     const data = await res.json().catch(() => ({}));
     throw new Error(data.error?.message ?? "Genie could not be reached. Try again.");

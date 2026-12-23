@@ -176,6 +176,7 @@ export async function runTurn(o: {
 
       const outputs = [];
       for (const call of result.calls) { // in order: later calls often depend on earlier ones
+        if (o.signal?.aborted) throw new Error("Stopped by the user");
         const guarded = guardArgs(call.name, call.input, limits, approved);
         const args = "args" in guarded ? guarded.args : call.input;
         o.emit({ type: "tool_call", id: call.id, name: call.name, args });

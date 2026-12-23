@@ -132,6 +132,17 @@ describe("robustness", () => {
     const t = await turn(userId, "loop", Array.from({ length: 30 }, () => ({ calls: [["view_cart", {}]] as [string, object][] })));
     expect(t.of("done")[0]!.usage.tool_calls).toBe(10);
   });
+  it("stops when the user presses Stop, and saves nothing that could be approved", async () => {
+    const { userId } = await newUser();
+    const stop = new AbortController();
+    const events: GenieEvent[] = [];
+    const { provider } = scripted(`mock${names++}`, [{ calls: [["add_to_cart", { dish_id: "D0001" }], ["preview_order", {}]] }, { text: "ok?" }]);
+    await runTurn({ userId, text: "a dosa", providers: [provider], signal: stop.signal,
+      emit: (e) => { events.push(e); if (e.type === "tool_result") stop.abort(); } });
+    expect(events.filter((e) => e.type === "tool_call").map((e) => (e as any).name)).toEqual(["add_to_cart"]); // preview never ran
+    expect(events.some((e) => e.type === "done")).toBe(false);
+    expect((await latestChat(userId)).messages).toEqual([]);
+  });
   it("does not open another user's chat", async () => {
     const [a, b] = [await newUser(), await newUser()];
     const { chatId } = await turn(a.userId, "hi", [{ text: "hi" }]);

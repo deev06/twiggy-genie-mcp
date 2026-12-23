@@ -31,6 +31,7 @@ export function useListening(lang: VoiceLang, onHeard: (text: string) => void) {
   const [interim, setInterim] = useState("");
   const [error, setError] = useState("");
   const active = useRef<Recognition | null>(null);
+  const discard = useRef(false);
   const heard = useRef(onHeard);
   heard.current = onHeard;
   useEffect(() => setSupported(Boolean(RecognitionClass())), []);
@@ -44,6 +45,7 @@ export function useListening(lang: VoiceLang, onHeard: (text: string) => void) {
     rec.interimResults = true;
     rec.continuous = false;
     let final = "";
+    discard.current = false;
     rec.onresult = (e) => {
       let partial = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -57,7 +59,7 @@ export function useListening(lang: VoiceLang, onHeard: (text: string) => void) {
       active.current = null;
       setListening(false);
       setInterim("");
-      if (final.trim()) heard.current(final.trim());
+      if (final.trim() && !discard.current) heard.current(final.trim());
     };
     setError("");
     active.current = rec;
@@ -65,8 +67,9 @@ export function useListening(lang: VoiceLang, onHeard: (text: string) => void) {
     rec.start();
   }, [lang]);
 
-  const stop = useCallback(() => active.current?.abort(), []);
-  return { supported, listening, interim, error, start, stop };
+  /** Stops listening and throws away anything heard, so nothing is sent. */
+  const cancel = useCallback(() => { discard.current = true; active.current?.abort(); }, []);
+  return { supported, listening, interim, error, start, cancel };
 }
 
 /** Text that reads naturally aloud: rupees, not "₹"; no markdown symbols. */

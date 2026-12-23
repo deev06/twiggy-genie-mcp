@@ -59,7 +59,7 @@ function Ordering({ account, onAccount }: { account: Account; onAccount: (a: Acc
           <button onClick={logOut}>Log out</button>
         </nav>
       </header>
-      <Chat name={account.name} cart={cart} news={news} onCart={setCart} onOrder={setOrder} />
+      <Chat name={account.name} cart={cart} news={news} onCart={setCart} onOrder={setOrder} onStopped={refreshCart} />
       <aside className="side" aria-label="Your order">
         {order && <Tracker order={order} onChange={onStatus} />}
         <Bill cart={cart} onCart={setCart} />

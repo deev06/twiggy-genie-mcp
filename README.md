@@ -122,11 +122,14 @@ How to read these numbers:
 | G2 | Order memory | Done (`list_past_orders`) |
 | G3 | Live tracking in the chat | Done (SSE) |
 | Bonus | Hinglish | Done, one eval case |
-| Bonus | Time-of-day suggestions | Done |
+| Bonus | Suggestions by time of day and weather | Done (Open-Meteo, no key; Genie works without it) |
 | Extra | "Try to trick Genie" page | Done: 10 live attacks, plus a box to test any reply against the consent check |
-| Bonus | Voice, group orders | Not started |
+| Bonus | Voice ordering | Done: speak in English or Hindi, replies read aloud, hands-free back and forth. Uses the browser, best in Chrome or Edge |
+| Bonus | Group orders | Not started |
 
 ## Known limits
+
+- Voice uses the browser's own speech services. Chrome and Edge send audio to Google or Microsoft to recognise it, and Firefox cannot listen at all; there the mic button is hidden.
 
 - An outside MCP client could call `place_order` without really asking its user. The server can prove the exact cart was previewed, not that a person said yes. Genie closes this gap by checking the user's own message in code.
 - Allergens the dataset does not track, such as sesame, block every dish, because safety cannot be confirmed.
@@ -137,6 +140,6 @@ How to read these numbers:
 
 | Date | Tool | Used for |
 |---|---|---|
-| 21 to 22 Dec 2026 | Claude Code (Claude Opus 5.5) | Planning, dataset analysis, and writing the code, tests and docs from the brief, under Deev's direction and review |
+| 21 to 23 Dec 2026 | Claude Code (Claude Opus 5.5) | Planning, dataset analysis, and writing the code, tests and docs from the brief, under Deev's direction and review |
 
 Commits written with Claude carry a `Co-Authored-By` line.

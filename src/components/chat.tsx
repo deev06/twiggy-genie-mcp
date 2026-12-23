@@ -4,20 +4,12 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { GenieEvent } from "@/agent/genie";
 import type { CartOutput, OrderOutput } from "@/contract";
 import { api, STATUS_TEXT, streamPost } from "./client";
+import { speak, stopSpeaking, useListening, type VoiceLang } from "./voice";
 
 type ToolStep = { id: string; name: string; args: unknown; ok?: boolean; data?: any; ms?: number };
 type Message = { role: "user" | "genie" | "news"; text: string; steps: ToolStep[]; failed?: boolean };
 
 const blank = (role: Message["role"], text = ""): Message => ({ role, text, steps: [] });
-
-function suggestions() {
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
-  if (hour >= 5 && hour < 11) return ["A light South Indian breakfast", "Idli, under ₹250", "Kuch healthy, jaldi chahiye"];
-  if (hour >= 11 && hour < 16) return ["Something spicy for lunch under ₹300", "Halka sa lunch mangwao", "A healthy bowl in 40 minutes"];
-  if (hour >= 16 && hour < 19) return ["Chai-time snacks", "Kuch chatpata, 200 ke andar", "Something sweet"];
-  if (hour >= 19 && hour < 23) return ["Dinner for two under ₹700", "Aaj kuch spicy khana hai", "A dosa in 40 minutes"];
-  return ["A late-night snack", "Bhook lagi hai, kuch jaldi aane wala", "Something sweet under ₹250"];
-}
 
 export function Chat({ name, cart, news, onCart, onOrder }: {
   name: string; cart: CartOutput | null; news: OrderOutput | null; onCart: (c: CartOutput) => void; onOrder: (o: OrderOutput) => void;
@@ -27,7 +19,20 @@ export function Chat({ name, cart, news, onCart, onOrder }: {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [previewTotal, setPreviewTotal] = useState<number | null>(null); // a preview waiting for a yes
+  const [ideas, setIdeas] = useState<{ note: string | null; ideas: string[] } | null>(null);
+  const [lang, setLang] = useState<VoiceLang>("en-IN");
+  const [speakReplies, setSpeakReplies] = useState(false);
+  const spokeLast = useRef(false); // the last message was spoken, so answer aloud and listen again
   const end = useRef<HTMLDivElement>(null);
+  const voice = useListening(lang, (heard) => { spokeLast.current = true; send(heard); });
+
+  useEffect(() => {
+    setSpeakReplies(localStorage.getItem("genie-speak") === "1");
+    setLang(localStorage.getItem("genie-lang") === "hi-IN" ? "hi-IN" : "en-IN");
+    api<{ note: string | null; ideas: string[] }>("/api/suggestions").then(setIdeas, () => {});
+  }, []);
+  useEffect(() => { localStorage.setItem("genie-speak", speakReplies ? "1" : "0"); if (!speakReplies) stopSpeaking(); }, [speakReplies]);
+  useEffect(() => { localStorage.setItem("genie-lang", lang); }, [lang]);
 
   useEffect(() => {
     api<{ chat_id: string | null; messages: { role: string; text: string }[] }>("/api/chat").then((c) => {
@@ -51,8 +56,11 @@ export function Chat({ name, cart, news, onCart, onOrder }: {
       const i = all.findLastIndex((m) => m.role === "genie");
       return all.map((m, j) => (j === i ? change(m) : m));
     });
+    const byVoice = spokeLast.current;
+    spokeLast.current = false;
     let kept = ""; // text from finished steps, safe from discard_text
     let step = "";
+    let failed = false;
     const show = () => { const t = kept + step; reply((m) => ({ ...m, text: t })); };
     try {
       await streamPost<GenieEvent>("/api/chat", { chat_id: chatId, message: text }, (e) => {
@@ -67,12 +75,17 @@ export function Chat({ name, cart, news, onCart, onOrder }: {
         } else if (e.type === "cart") onCart(e.cart);
         else if (e.type === "preview") setPreviewTotal(e.preview.total);
         else if (e.type === "order") { onOrder(e.order); setPreviewTotal(null); }
-        else if (e.type === "error") { setPreviewTotal(null); reply((m) => ({ ...m, text: e.message, failed: true })); }
+        else if (e.type === "error") { failed = true; setPreviewTotal(null); reply((m) => ({ ...m, text: e.message, failed: true })); }
       });
     } catch (e) {
+      failed = true;
       reply((m) => ({ ...m, text: (e as Error).message, failed: true }));
     }
     setBusy(false);
+    const said = (kept + step).trim();
+    // A spoken message gets a spoken answer, then Genie listens again, like a phone call.
+    // A typed one is read aloud only if the user turned that on.
+    if (said && !failed && (byVoice || speakReplies)) speak(said, lang, () => { if (byVoice) voice.start(); });
   }
   function submit(e: FormEvent) { e.preventDefault(); send(draft); }
 
@@ -82,7 +95,8 @@ export function Chat({ name, cart, news, onCart, onOrder }: {
         {!messages.length && (
           <div className="opening">
             <h2>What are we eating, {name.split(" ")[0]}?</h2>
-            <ul>{suggestions().map((s) => <li key={s}><button onClick={() => send(s)}>{s}</button></li>)}</ul>
+            {ideas?.note && <p className="weather">{ideas.note} right now.</p>}
+            <ul>{(ideas?.ideas ?? []).map((s) => <li key={s}><button onClick={() => send(s)}>{s}</button></li>)}</ul>
           </div>
         )}
         {messages.map((m, i) => (
@@ -99,10 +113,29 @@ export function Chat({ name, cart, news, onCart, onOrder }: {
         )}
         <div ref={end} />
       </div>
+      {voice.error && <p className="error composer-note" role="alert">{voice.error}</p>}
       <form className="composer" onSubmit={submit}>
-        <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={1000} placeholder="Something spicy under ₹300, no peanuts" aria-label="Message Genie" autoFocus />
-        <button className="primary" disabled={busy || !draft.trim()}>Send</button>
+        {voice.supported && (
+          <button type="button" className={`mic${voice.listening ? " on" : ""}`} disabled={busy}
+            onClick={() => (voice.listening ? voice.stop() : (stopSpeaking(), voice.start()))}
+            aria-label={voice.listening ? "Stop listening" : "Speak your order"} aria-pressed={voice.listening}>
+            <MicIcon />
+          </button>
+        )}
+        <input value={voice.listening ? voice.interim : draft} onChange={(e) => setDraft(e.target.value)} maxLength={1000}
+          placeholder={voice.listening ? (lang === "hi-IN" ? "बोलिए…" : "Listening…") : "Something spicy under ₹300, no peanuts"}
+          aria-label="Message Genie" readOnly={voice.listening} autoFocus />
+        <button className="primary" disabled={busy || !draft.trim() || voice.listening}>Send</button>
       </form>
+      <div className="voice-options">
+        <label><input type="checkbox" checked={speakReplies} onChange={(e) => setSpeakReplies(e.target.checked)} /> Read replies aloud</label>
+        <label>Voice language
+          <select value={lang} onChange={(e) => setLang(e.target.value as VoiceLang)}>
+            <option value="en-IN">English (India)</option>
+            <option value="hi-IN">हिन्दी</option>
+          </select>
+        </label>
+      </div>
     </main>
   );
 }
@@ -127,6 +160,14 @@ function describe({ name, args, ok, data }: ToolStep): string {
     case "list_past_orders": return "Looked at your past orders";
     default: return name;
   }
+}
+
+function MicIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    </svg>
+  );
 }
 
 /** What Genie did, in plain words. Each line opens to show the exact tool call. */

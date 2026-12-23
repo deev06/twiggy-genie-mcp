@@ -69,6 +69,19 @@ pre { font-size: .8125rem; line-height: 1.45; white-space: pre-wrap; overflow-wr
 .composer { display: flex; gap: 12px; padding: 12px max(24px, calc((100% - 720px) / 2)) 24px; }
 .composer input { flex: 1; min-width: 0; min-height: 52px; padding: 0 20px; border: 2px solid var(--leaf); border-radius: 26px; background: var(--plate); }
 .composer .primary { min-height: 52px; border-radius: 26px; }
+.mic { flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; color: var(--leaf); box-shadow: inset 0 0 0 2px var(--leaf); }
+.mic:hover:enabled { background: var(--plate); }
+.mic.on { background: var(--chilli); color: #fff; box-shadow: none; }
+.voice-options { display: flex; gap: 24px; flex-wrap: wrap; align-items: center; padding: 0 max(24px, calc((100% - 720px) / 2)) 16px; margin-top: -12px; font-size: .9375rem; color: var(--ink-soft); }
+.voice-options label { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+.voice-options select { width: auto; min-height: 36px; }
+.voice-options input { width: 18px; height: 18px; accent-color: var(--leaf); }
+.composer-note { padding: 0 max(24px, calc((100% - 720px) / 2)); }
+.weather { color: var(--ink-soft); margin: -12px 0 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .mic.on { animation: listen 1.2s ease-in-out infinite alternate; }
+  @keyframes listen { to { box-shadow: 0 0 0 8px #b3261e33; } }
+}
 
 /* The bill: a turmeric-yellow slip with a torn edge */
 .side { overflow-y: auto; padding: 24px 24px 40px 0; display: flex; flex-direction: column; gap: 24px; }
@@ -145,7 +158,8 @@ code { overflow-wrap: anywhere; }
   .side:has(.tracker) .bill:has(.bill-empty) { display: none; }
   .tracker { padding: 12px 16px; background: var(--plate); }
   .tracker ol { display: none; }
-  .composer { padding: 8px 16px 16px; }
+  .composer { padding: 8px 16px 8px; }
+  .voice-options { padding: 0 16px 12px; margin-top: 0; gap: 16px; }
   .welcome { grid-template-columns: minmax(0, 1fr); }
   .pitch { gap: 14px; }
   .panel { justify-self: center; }

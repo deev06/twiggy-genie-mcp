@@ -84,6 +84,8 @@ export const confirmations = pgTable("confirmations", {
   stage: integer("stage").notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   usedAt: timestamp("used_at", { withTimezone: true }),
+  /** Set for a group order's confirmation, which can only place that group, never a cart. */
+  groupId: text("group_id"),
   createdAt: createdAt(),
 }, (t) => [index("confirmations_user_idx").on(t.userId)]);
 
@@ -140,6 +142,30 @@ export const rateLimits = pgTable("rate_limits", {
   count: integer("count").notNull(),
 });
 
+/** Group orders (FEATURE_GROUP_ORDERS). One restaurant, delivered to the host, placed only by the host. */
+export const groups = pgTable("groups", {
+  id: text("id").primaryKey(),
+  code: text("code").notNull().unique(), // the short code in the invite link
+  hostUserId: text("host_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  restaurantId: text("restaurant_id").notNull().references(() => restaurants.id),
+  status: text("status").$type<"open" | "placed">().notNull().default("open"),
+  orderId: text("order_id").references(() => orders.id),
+  createdAt: createdAt(),
+});
+export const groupMembers = pgTable("group_members", {
+  groupId: text("group_id").notNull().references(() => groups.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  /** "My allergies are severe": then nobody in the group may order a dish containing them. */
+  sharesAllergens: boolean("shares_allergens").notNull().default(false),
+  joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.groupId, t.userId] }), index("group_members_user_idx").on(t.userId)]);
+export const groupItems = pgTable("group_items", {
+  groupId: text("group_id").notNull().references(() => groups.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  dishId: text("dish_id").notNull().references(() => dishes.id),
+  quantity: integer("quantity").notNull(),
+}, (t) => [primaryKey({ columns: [t.groupId, t.userId, t.dishId] })]);
+
 /** Money spent on each paid AI provider so far, so a budget can stop it. */
 export const llmSpend = pgTable("llm_spend", {
   provider: text("provider").primaryKey(),
@@ -147,6 +173,7 @@ export const llmSpend = pgTable("llm_spend", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export type Group = typeof groups.$inferSelect;
 export type Diet = "veg" | "eggetarian" | "jain" | "nonveg";
 export type OrderStatus =
   | "PLACED" | "ACCEPTED" | "PREPARING" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";

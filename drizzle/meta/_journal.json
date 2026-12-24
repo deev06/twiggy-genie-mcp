@@ -8,6 +8,13 @@
       "when": 1797850257993,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798101293119,
+      "tag": "0001_llm_spend",
+      "breakpoints": true
     }
   ]
 }

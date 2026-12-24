@@ -9,6 +9,7 @@ import { getProfile } from "@/services/auth";
 import { viewCart } from "@/services/cart";
 import { getWeather } from "@/services/weather";
 import { isClearYes } from "./consent";
+import { costOf, recordSpend, withinBudget } from "./spend";
 import { configuredProviders, withoutReasoning, type Provider } from "./models";
 import { systemPrompt, type Pending } from "./prompt";
 import { statedAllergens, statedMaxTotal } from "./stated-limits";
@@ -79,6 +80,8 @@ export function limitsFrom(rows: Pick<StoredTurn, "role" | "content" | "meta">[]
   return { avoidAllergens: [...avoid].sort(), maxTotal: statedMaxTotal(text) ?? maxTotal };
 }
 
+const pick = (tools: ToolSet, name: string): ToolSet => (tools[name] ? { [name]: tools[name] } : tools);
+
 type Step = { text: string; calls: { id: string; name: string; input: Record<string, unknown> }[]; messages: ModelMessage[] };
 
 /** One model call. Moves to the next provider on failure; the conversation so far carries over. */
@@ -87,14 +90,18 @@ async function runStep(
   usage: Usage, emit: (e: GenieEvent) => void, signal?: AbortSignal,
 ): Promise<Step> {
   const label = (p: Provider) => `${p.name}:${p.modelId}`;
-  const ready = providers.filter((p) => (coolingDown.get(label(p)) ?? 0) < Date.now());
+  const affordable = (await Promise.all(providers.map(async (p) => ((await withinBudget(p)) ? p : null)))).filter((p) => p !== null);
+  const ready = affordable.filter((p) => (coolingDown.get(label(p)) ?? 0) < Date.now());
   let lastError: unknown;
-  for (const provider of ready.length ? ready : providers) {
+  for (const provider of ready.length ? ready : affordable) {
     let text = "";
     try {
       const result = streamText({
-        model: provider.model, instructions: request.system, messages: request.messages, tools: request.tools, temperature: 0.2,
-        toolChoice: request.forceTool ? { type: "tool", toolName: request.forceTool } : "auto",
+        model: provider.model, instructions: request.system, messages: request.messages, temperature: 0.2,
+        providerOptions: provider.options,
+        // Some providers (Meta) refuse a forced tool. Offering only that tool has the same effect.
+        tools: request.forceTool && !provider.forcesTools ? pick(request.tools, request.forceTool) : request.tools,
+        toolChoice: request.forceTool && provider.forcesTools ? { type: "tool", toolName: request.forceTool } : "auto",
         maxRetries: 1, maxOutputTokens: 2000,
         abortSignal: AbortSignal.any([AbortSignal.timeout(STEP_TIMEOUT_MS), ...(signal ? [signal] : [])]),
         onError: () => {}, // errors are thrown from the stream below
@@ -111,10 +118,15 @@ async function runStep(
       const [input, output] = [tokens.inputTokens ?? 0, tokens.outputTokens ?? 0];
       usage.input_tokens += input;
       usage.output_tokens += output;
-      usage.cost_usd += (input * provider.price.input + output * provider.price.output) / 1e6;
+      const cost = costOf(provider, input, output);
+      usage.cost_usd += cost;
+      // If spending cannot be recorded, the budget check also fails, so the paid provider stops being used.
+      await recordSpend(provider, cost).catch((e) => console.error("could not record AI spend", e));
       if (!usage.models.includes(label(provider))) usage.models.push(label(provider));
       return { text, calls, messages: withoutReasoning(response.messages.filter((m) => m.role === "assistant")) };
     } catch (e) {
+      // A failed or stopped call can still be billed, so count what was sent, roughly (4 characters a token).
+      await recordSpend(provider, costOf(provider, (JSON.stringify(request.messages).length + request.system.length) / 4, 0)).catch(() => {});
       if (signal?.aborted) throw e;
       lastError = e;
       coolingDown.set(label(provider), Date.now() + COOL_DOWN_MS);

@@ -8,6 +8,12 @@ export type Provider = {
   model: LanguageModel;
   /** US dollars per million tokens, from <NAME>_PRICE="input,output". */
   price: { input: number; output: number };
+  /** Paid providers only: total US dollars it may ever cost, from <NAME>_BUDGET_USD. See spend.ts. */
+  budgetUsd?: number;
+  /** Whether it accepts toolChoice naming one tool. Meta's API accepts only "auto". */
+  forcesTools?: boolean;
+  /** Extra settings sent with each call, such as how hard a thinking model thinks (<NAME>_REASONING). */
+  options?: Record<string, Record<string, string>>;
 };
 
 const OPENAI_COMPATIBLE: Record<string, string> = {
@@ -29,7 +35,13 @@ export function configuredProviders(env: NodeJS.ProcessEnv = process.env): Provi
     if (name !== "gemini" && !baseURL) throw new Error(`Unknown LLM provider "${name}"`);
     const connect = name === "gemini" ? createGoogleGenerativeAI({ apiKey })
       : createOpenAICompatible({ name, apiKey, baseURL: baseURL!, includeUsage: true });
-    return modelIds.map((modelId) => ({ name, modelId, model: connect(modelId), price: { input, output } }));
+    const budget = env[`${prefix}_BUDGET_USD`];
+    const budgetUsd = budget === undefined ? undefined : Number(budget) || 0; // set but unreadable means $0
+    const reasoning = env[`${prefix}_REASONING`];
+    const options = reasoning && name !== "gemini" ? { [name]: { reasoningEffort: reasoning } } : undefined;
+    return modelIds.map((modelId) => ({
+      name, modelId, model: connect(modelId), price: { input, output }, budgetUsd, forcesTools: name !== "meta", options,
+    }));
   });
 }
 

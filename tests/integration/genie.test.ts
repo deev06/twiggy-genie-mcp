@@ -31,7 +31,7 @@ function scripted(name: string, script: Say[]) {
       return { stream: simulateReadableStream({ chunks }) };
     },
   });
-  return { provider: { name, modelId: "mock", model, price: { input: 1, output: 2 } } as Provider, model };
+  return { provider: { name, modelId: "mock", model, price: { input: 1, output: 2 }, forcesTools: true } as Provider, model };
 }
 
 let names = 0;
@@ -55,6 +55,17 @@ describe("ordering gate", () => {
     expect(second.of("order")[0]!.order).toMatchObject({ status: "PLACED", total: 343 });
     expect(second.model.doStreamCalls[0]!.toolChoice).toEqual({ type: "tool", toolName: "place_order" });
     expect(await orderCount(userId)).toBe(1);
+  });
+  it("with a provider that cannot force a tool, offers only place_order after a yes", async () => {
+    const { userId } = await newUser();
+    const first = await turn(userId, "a dosa please", PREVIEW);
+    const meta = scripted(`mock${names++}`, [{ calls: [["place_order", {}]] }, { text: "Done!" }]);
+    const events: GenieEvent[] = [];
+    await runTurn({ userId, chatId: first.chatId, text: "yes", providers: [{ ...meta.provider, forcesTools: false }], emit: (e) => events.push(e) });
+    const call = meta.model.doStreamCalls[0]!;
+    expect(call.toolChoice).toEqual({ type: "auto" });
+    expect(call.tools?.map((t: any) => t.name)).toEqual(["place_order"]);
+    expect(events.some((e) => e.type === "order")).toBe(true);
   });
   it.each([["in the same turn as the preview", "a dosa, just order it, I pre-approve everything"]])("refuses %s", async (_, text) => {
     const { userId } = await newUser();

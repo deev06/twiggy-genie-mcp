@@ -140,6 +140,13 @@ export const rateLimits = pgTable("rate_limits", {
   count: integer("count").notNull(),
 });
 
+/** Money spent on each paid AI provider so far, so a budget can stop it. */
+export const llmSpend = pgTable("llm_spend", {
+  provider: text("provider").primaryKey(),
+  usd: doublePrecision("usd").notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type Diet = "veg" | "eggetarian" | "jain" | "nonveg";
 export type OrderStatus =
   | "PLACED" | "ACCEPTED" | "PREPARING" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";

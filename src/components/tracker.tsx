@@ -6,9 +6,10 @@ import { api, STATUS_TEXT } from "./client";
 
 const STEPS = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
 
-export function Tracker({ order, onChange }: { order: OrderOutput; onChange: (o: OrderOutput) => void }) {
+/** `owner` is false for a group member who is not the host: they see the status but cannot cancel. */
+export function Tracker({ order, onChange, owner = true }: { order: OrderOutput; onChange: (o: OrderOutput) => void; owner?: boolean }) {
   const [error, setError] = useState("");
-  const done = order.status === "DELIVERED" || order.status === "CANCELLED";
+  const done = !owner || order.status === "DELIVERED" || order.status === "CANCELLED"; // members follow by refreshing the group
   useEffect(() => {
     if (done) return;
     const source = new EventSource(`/api/orders/${order.order_id}/events`);
@@ -24,7 +25,7 @@ export function Tracker({ order, onChange }: { order: OrderOutput; onChange: (o:
       {at >= 0 && (
         <ol>{STEPS.map((s, i) => <li key={s} className={i <= at ? "reached" : ""} aria-current={i === at ? "step" : undefined}>{STATUS_TEXT[s]}</li>)}</ol>
       )}
-      {order.can_cancel && (
+      {owner && order.can_cancel && (
         <button className="link" onClick={() => api<OrderOutput>(`/api/orders/${order.order_id}/cancel`, "POST").then(onChange, (e) => setError(e.message))}>Cancel this order</button>
       )}
       {error && <p className="error" role="alert">{error}</p>}

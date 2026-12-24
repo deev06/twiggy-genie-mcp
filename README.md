@@ -125,7 +125,7 @@ How to read these numbers:
 | Bonus | Suggestions by time of day and weather | Done (Open-Meteo, no key; Genie works without it) |
 | Extra | "Try to trick Genie" page | Done: 10 live attacks, plus a box to test any reply against the consent check |
 | Bonus | Voice ordering | Done: speak in English or Hindi, replies read aloud, hands-free back and forth. Uses the browser, best in Chrome or Edge. Picks the most natural voice the device has (Natural, Neural, Google or Enhanced voices first) and offers a Voice menu |
-| Bonus | Group orders | Not started |
+| Bonus | Group orders | Done, behind `FEATURE_GROUP_ORDERS=on`: invite link, each dish checked against the person who adds it, a member can mark an allergy severe so it applies to everyone, live "who's having what", and only the host places it, with the same preview, yes and second yes |
 
 ## Known limits
 

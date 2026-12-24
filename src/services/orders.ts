@@ -22,15 +22,11 @@ function assertOrderable(loaded: LoadedCart) {
   }
 }
 
-export async function insertConfirmation(tx: Tx, values: { userId: string; cartHash: string; total: number; stage: 1 | 2; groupId?: string }) {
+async function issueConfirmation(tx: Tx, userId: string, loaded: LoadedCart, stage: 1 | 2) {
   const id = newId("cnf");
   const expiresAt = new Date(Date.now() + CONFIRMATION_MINUTES * 60_000);
-  await tx.insert(confirmations).values({ id, expiresAt, ...values });
+  await tx.insert(confirmations).values({ id, userId, cartHash: cartHash(loaded), total: loaded.total, stage, expiresAt });
   return { confirmation_id: id, expires_at: expiresAt.toISOString() };
-}
-
-async function issueConfirmation(tx: Tx, userId: string, loaded: LoadedCart, stage: 1 | 2) {
-  return insertConfirmation(tx, { userId, cartHash: cartHash(loaded), total: loaded.total, stage });
 }
 
 export async function previewOrder(userId: string): Promise<PreviewOutput> {
@@ -47,13 +43,9 @@ export async function previewOrder(userId: string): Promise<PreviewOutput> {
   });
 }
 
-/**
- * Spends the id in one atomic update, so of two simultaneous calls only one can win. A group's id only
- * places that group, and a cart's id only places a cart.
- */
-export async function consumeConfirmation(tx: Tx, userId: string, id: string, groupId?: string) {
-  const mine = and(eq(confirmations.id, id), eq(confirmations.userId, userId),
-    groupId ? eq(confirmations.groupId, groupId) : isNull(confirmations.groupId));
+/** Spends the id in one atomic update, so of two simultaneous calls only one can win. */
+async function consumeConfirmation(tx: Tx, userId: string, id: string) {
+  const mine = and(eq(confirmations.id, id), eq(confirmations.userId, userId));
   const [spent] = await tx.update(confirmations).set({ usedAt: new Date() })
     .where(and(mine, isNull(confirmations.usedAt), gt(confirmations.expiresAt, new Date()))).returning();
   if (spent) return spent;
@@ -101,7 +93,7 @@ export async function placeOrder(userId: string, confirmationId: string): Promis
 }
 
 /** Saves any statuses the simulator has reached since the last look. */
-export async function advance(tx: Tx, order: Order, now = new Date()): Promise<Order> {
+async function advance(tx: Tx, order: Order, now = new Date()): Promise<Order> {
   if (isFinal(order.status)) return order;
   const steps = reached(order, now);
   const latest = steps.at(-1)!;
@@ -114,7 +106,7 @@ export async function advance(tx: Tx, order: Order, now = new Date()): Promise<O
   return updated;
 }
 
-export async function views(tx: Tx, list: Order[]): Promise<OrderOutput[]> {
+async function views(tx: Tx, list: Order[]): Promise<OrderOutput[]> {
   if (!list.length) return [];
   const ids = list.map((o) => o.id);
   // One after another: a transaction has a single connection.

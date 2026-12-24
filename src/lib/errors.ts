@@ -18,8 +18,6 @@ const HTTP_STATUS = {
   CONFIRMATION_USED: 409,
   CART_CHANGED: 409,
   CANNOT_CANCEL: 409,
-  FORBIDDEN: 403,
-  GROUP_CLOSED: 409,
 } as const;
 
 export type ErrorCode = keyof typeof HTTP_STATUS;

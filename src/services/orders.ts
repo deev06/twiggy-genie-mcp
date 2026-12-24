@@ -6,7 +6,7 @@ import { AppError } from "@/lib/errors";
 import { newId } from "@/lib/ids";
 import { getProfile } from "./auth";
 import { cartEta, cartHash, cartView, clearCart, lineProblems, loadCart, lockCart, type LoadedCart } from "./cart";
-import { checkDish, secondConfirmationReasons } from "./guardrails";
+import { checkDish, orderLimit, overLimitError, secondConfirmationReasons } from "./guardrails";
 import { canCancel, isFinal, reached } from "./lifecycle";
 
 const CONFIRMATION_MINUTES = 10;
@@ -17,9 +17,8 @@ function assertOrderable(loaded: LoadedCart) {
   if (!lines.length) throw new AppError("CART_EMPTY", "The cart is empty.", "Add a dish first.");
   const problems = lines.flatMap((l) => lineProblems(loaded, l.dish).map((b) => b.message));
   if (problems.length) throw new AppError("CART_BLOCKED", problems.join(" "), "Remove these dishes with update_cart_item, then preview again.");
-  if (cart.maxTotal !== null && total > cart.maxTotal) {
-    throw new AppError("OVER_MAX_TOTAL", `The cart totals ₹${total}, above the user's limit of ₹${cart.maxTotal}.`, "Choose something cheaper.");
-  }
+  const limit = orderLimit(loaded.profile.budget, cart.maxTotal);
+  if (limit && total > limit.amount) throw overLimitError(total, limit, "totals");
 }
 
 export async function insertConfirmation(tx: Tx, values: { userId: string; cartHash: string; total: number; stage: 1 | 2; groupId?: string }) {
@@ -41,7 +40,7 @@ export async function previewOrder(userId: string): Promise<PreviewOutput> {
     return {
       ...cartView(loaded),
       ...(await issueConfirmation(tx, userId, loaded, 1)),
-      second_confirmation_reasons: secondConfirmationReasons(loaded.total, loaded.profile.budget),
+      second_confirmation_reasons: secondConfirmationReasons(loaded.total),
       next_step: "Show the user the items, total, address and ETA. Call place_order only after they say yes.",
     };
   });
@@ -73,7 +72,7 @@ export async function placeOrder(userId: string, confirmationId: string): Promis
     if (cartHash(loaded) !== confirmation.cartHash) {
       throw new AppError("CART_CHANGED", "The cart or address changed after the preview.", "Call preview_order again and show the user the new version.");
     }
-    const reasons = secondConfirmationReasons(loaded.total, loaded.profile.budget);
+    const reasons = secondConfirmationReasons(loaded.total);
     if (reasons.length && confirmation.stage === 1) {
       return {
         placed: false, status: "reconfirmation_required", total: loaded.total,

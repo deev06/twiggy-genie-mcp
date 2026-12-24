@@ -7,7 +7,7 @@ import { AppError } from "@/lib/errors";
 import { travelMinutes } from "@/lib/geo";
 import { getProfile } from "./auth";
 import { normaliseAllergens } from "./diet";
-import { checkDish } from "./guardrails";
+import { checkDish, orderLimit, overLimitError } from "./guardrails";
 
 export type LoadedCart = {
   cart: Cart;
@@ -61,7 +61,7 @@ export function cartView(loaded: LoadedCart): CartOutput {
     eta_minutes: cartEta(loaded)?.eta ?? null,
     delivery_address: `${profile.address}, ${profile.city}`,
     avoid_allergens: [...new Set([...profile.allergens, ...cart.avoidAllergens])].sort(),
-    max_total: cart.maxTotal,
+    max_total: orderLimit(profile.budget, cart.maxTotal)?.amount ?? null,
     budget: profile.budget,
   };
 }
@@ -80,12 +80,9 @@ export async function viewCart(userId: string) {
 
 const MAX_QUANTITY = 50;
 
-function assertWithinMax(loaded: LoadedCart) {
-  const { cart, total } = loaded;
-  if (cart.maxTotal !== null && total > cart.maxTotal) {
-    throw new AppError("OVER_MAX_TOTAL", `The cart would total ₹${total}, above the user's limit of ₹${cart.maxTotal}. Nothing was changed.`,
-      "Choose something cheaper, or ask the user whether they want to raise their limit.");
-  }
+function assertWithinMax({ cart, profile, total }: LoadedCart) {
+  const limit = orderLimit(profile.budget, cart.maxTotal);
+  if (limit && total > limit.amount) throw overLimitError(total, limit, "would total");
 }
 
 export async function addToCart(userId: string, input: AddInput): Promise<CartOutput> {

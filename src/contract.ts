@@ -27,7 +27,7 @@ export const addInput = z.object({
   dish_id: id("D0001"),
   quantity: z.number().int().min(1).max(50).default(1),
   avoid_allergens: allergens.optional().describe("Allergens the user mentioned in conversation. They stay in force for the whole cart"),
-  max_total: rupees.optional().describe("A hard limit on the whole order, only when the user stated one, e.g. 'under 300'"),
+  max_total: rupees.optional().describe("A hard limit on the whole order, only when the user stated one, e.g. 'under 300'. It can lower the user's profile budget, never raise it"),
   replace_cart: z.boolean().optional().describe("Empty the cart first. Needed to switch restaurant; ask the user before discarding their items"),
 });
 export const updateInput = z.object({

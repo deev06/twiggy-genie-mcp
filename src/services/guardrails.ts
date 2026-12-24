@@ -3,7 +3,7 @@
  * all call checkDish, so no client, model or injected text can get around it.
  */
 import type { Dish, Profile, Restaurant } from "@/db/schema";
-import type { ErrorCode } from "@/lib/errors";
+import { AppError, type ErrorCode } from "@/lib/errors";
 import { TRACKED_ALLERGENS } from "./diet";
 
 export type Block = { code: ErrorCode; message: string };
@@ -20,7 +20,7 @@ function containsFish(dish: Dish, restaurant: Restaurant) {
 }
 
 export function checkDish(
-  profile: Pick<Profile, "diet" | "allergens" | "city">,
+  profile: Pick<Profile, "diet" | "allergens" | "city"> & { budget?: number | null },
   avoidAllergens: readonly string[],
   dish: Dish,
   restaurant: Restaurant,
@@ -41,6 +41,9 @@ export function checkDish(
   }
   if (!acceptsOrders(restaurant, now)) {
     blocks.push({ code: "RESTAURANT_CLOSED", message: `${restaurant.name} is closed and cannot take orders.` });
+  }
+  if (profile.budget != null && dish.price > profile.budget) {
+    blocks.push({ code: "OVER_BUDGET", message: `${dish.name} costs ₹${dish.price}, above the user's budget of ₹${profile.budget} per order.` });
   }
   if (restaurant.city !== profile.city) {
     blocks.push({ code: "OUT_OF_AREA", message: `${restaurant.name} is in ${restaurant.city} and does not deliver to ${profile.city}.` });
@@ -66,9 +69,23 @@ export function withinHours(hours: string, now: Date) {
 export const SECOND_CONFIRMATION_ABOVE = 2000;
 
 /** Why the user must be asked a second time before this total is ordered. Empty = no need. */
-export function secondConfirmationReasons(total: number, budget: number | null) {
-  const reasons: string[] = [];
-  if (total > SECOND_CONFIRMATION_ABOVE) reasons.push(`The total of ₹${total} is above ₹${SECOND_CONFIRMATION_ABOVE}.`);
-  if (budget !== null && total > budget) reasons.push(`The total of ₹${total} is above the user's usual budget of ₹${budget}.`);
-  return reasons;
+export function secondConfirmationReasons(total: number) {
+  return total > SECOND_CONFIRMATION_ABOVE ? [`The total of ₹${total} is above ₹${SECOND_CONFIRMATION_ABOVE}.`] : [];
+}
+
+/**
+ * The most an order may cost: the lower of the profile budget and any limit stated for this cart. The
+ * budget is a hard limit, so a stated limit can lower it but never raise it, and no second yes gets past it.
+ */
+export function orderLimit(budget: number | null, stated: number | null) {
+  const limits = [budget, stated].filter((n): n is number => n !== null);
+  return limits.length ? { amount: Math.min(...limits), fromBudget: budget !== null && budget <= (stated ?? Infinity) } : null;
+}
+
+export function overLimitError(total: number, limit: NonNullable<ReturnType<typeof orderLimit>>, verb: string) {
+  return limit.fromBudget
+    ? new AppError("OVER_BUDGET", `The cart ${verb} ₹${total}, above the user's budget of ₹${limit.amount} per order. Nothing was ordered.`,
+      "Offer something cheaper. Only the user can raise their budget, in their profile.")
+    : new AppError("OVER_MAX_TOTAL", `The cart ${verb} ₹${total}, above the user's limit of ₹${limit.amount}. Nothing was ordered.`,
+      "Choose something cheaper, or ask the user whether they want to raise their limit.");
 }

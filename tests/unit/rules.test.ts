@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Diet, Dish, Restaurant } from "@/db/schema";
 import { distanceKm, parseCity, travelMinutes } from "@/lib/geo";
 import { normaliseAllergens, parseDiet, TRACKED_ALLERGENS } from "@/services/diet";
-import { acceptsOrders, checkDish, secondConfirmationReasons, withinHours } from "@/services/guardrails";
+import { acceptsOrders, checkDish, secondConfirmationReasons, withinHours, orderLimit } from "@/services/guardrails";
 import { canCancel, reached, schedule } from "@/services/lifecycle";
 
 const dish = (over: Partial<Dish> = {}): Dish => ({
@@ -70,11 +70,15 @@ describe("numbers", () => {
     expect(travelMinutes(a, a)).toBe(0);
   });
   it("asks twice only strictly above 2000 or above the budget", () => {
-    expect(secondConfirmationReasons(2000, null)).toEqual([]);
-    expect(secondConfirmationReasons(2001, null)).toHaveLength(1);
-    expect(secondConfirmationReasons(500, 500)).toEqual([]);
-    expect(secondConfirmationReasons(501, 500)).toHaveLength(1);
-    expect(secondConfirmationReasons(3000, 500)).toHaveLength(2);
+    expect(secondConfirmationReasons(2000)).toEqual([]);
+    expect(secondConfirmationReasons(2001)).toHaveLength(1);
+  });
+  it("limits an order to the lower of the budget and a stated limit, and a stated limit cannot raise the budget", () => {
+    expect(orderLimit(null, null)).toBeNull();
+    expect(orderLimit(500, null)).toEqual({ amount: 500, fromBudget: true });
+    expect(orderLimit(500, 300)).toEqual({ amount: 300, fromBudget: false });
+    expect(orderLimit(500, 900)).toEqual({ amount: 500, fromBudget: true });
+    expect(orderLimit(null, 300)).toEqual({ amount: 300, fromBudget: false });
   });
 });
 

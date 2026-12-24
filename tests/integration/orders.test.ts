@@ -5,7 +5,7 @@ import { confirmations, dishes, orderEvents, orders, restaurants } from "@/db/sc
 import { getProfile, logIn, signUp, updateProfile, userIdForToken } from "@/services/auth";
 import { addToCart, clearCart, updateCartItem, viewCart } from "@/services/cart";
 import { cancelOrder, listPastOrders, placeOrder, previewOrder, trackOrder } from "@/services/orders";
-import { searchRestaurants } from "@/services/catalogue";
+import { getMenu, searchRestaurants } from "@/services/catalogue";
 import { rateLimit } from "@/services/rate-limit";
 import { newUser, useDatabase } from "../db";
 
@@ -129,7 +129,27 @@ describe("confirmation", () => {
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(await count(userId)).toBe(1);
   });
-  it.each([["above 2000", 6, undefined], ["above the budget", 2, 500]])("asks a second time %s", async (_, quantity, budget) => {
+  it("never orders above the profile budget, even with a stated limit or a second yes", async () => {
+    const { userId } = await newUser({ budget: 500 });
+    await addToCart(userId, { dish_id: DOSA }); // ₹343
+    await expect(addToCart(userId, { dish_id: DOSA })).rejects.toEqual(code("OVER_BUDGET"));
+    await expect(addToCart(userId, { dish_id: DOSA, max_total: 5000 })).rejects.toEqual(code("OVER_BUDGET")); // cannot raise it
+    expect((await viewCart(userId)).items[0]!.quantity).toBe(1);
+    expect((await viewCart(userId)).max_total).toBe(500);
+    const preview = await previewOrder(userId);
+    await updateProfile(userId, { diet: "nonveg", allergens: [], city: "Bengaluru", budget: 300 }); // lowered after the preview
+    await expect(placeOrder(userId, preview.confirmation_id)).rejects.toMatchObject({ message: expect.stringMatching(/budget of ₹300/) });
+    expect(await count(userId)).toBe(0);
+  });
+  it("marks single dishes above the budget as not orderable", async () => {
+    const { userId } = await newUser({ budget: 300 });
+    const menu = await getMenu(userId, "R001");
+    expect(menu.dishes.find((d) => d.dish_id === DOSA)).toMatchObject({ orderable: false, blocked_reasons: [expect.objectContaining({ code: "OVER_BUDGET" })] });
+    const found = await searchRestaurants(userId, { query: "dosa" });
+    expect(found.restaurants.flatMap((r) => r.dishes).every((d) => d.price <= 300)).toBe(true);
+    expect(found.excluded.OVER_BUDGET).toBeGreaterThan(0);
+  });
+  it.each([["above 2000", 6, undefined]])("asks a second time %s", async (_, quantity, budget) => {
     const { userId } = await newUser({ budget });
     await addToCart(userId, { dish_id: DOSA, quantity });
     const preview = await previewOrder(userId);

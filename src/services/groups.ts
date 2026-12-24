@@ -198,6 +198,10 @@ export async function setGroupItem(userId: string, code: string, dishId: string,
       }
       const blocked = problems(loaded, owner, dish);
       if (blocked.length) throw new AppError("CART_BLOCKED", `${blocked.join(" ")} It was not added.`, "Pick another dish from the menu.");
+      const share = totalOf(loaded.lines.filter((l) => l.userId === owner.userId && l.dish.id !== dishId)) + dish.price * quantity;
+      if (owner.profile.budget !== null && share > owner.profile.budget) {
+        throw new AppError("OVER_BUDGET", `That would make your share ₹${share}, above your budget of ₹${owner.profile.budget} per order.`, "Pick something cheaper.");
+      }
       await tx.insert(groupItems).values({ groupId: loaded.group.id, userId: owner.userId, dishId, quantity })
         .onConflictDoUpdate({ target: [groupItems.groupId, groupItems.userId, groupItems.dishId], set: { quantity } });
     }
@@ -230,6 +234,10 @@ function assertOrderable(loaded: Loaded) {
     const member = loaded.members.find((m) => m.userId === l.userId)!;
     return problems(loaded, member, l.dish).map((p) => `${member.name}: ${p}`);
   });
+  for (const m of loaded.members) { // each person's share must fit their own budget, which may have changed
+    const share = totalOf(loaded.lines.filter((l) => l.userId === m.userId));
+    if (m.profile.budget !== null && share > m.profile.budget) found.push(`${m.name}: their share of ₹${share} is above their budget of ₹${m.profile.budget}.`);
+  }
   if (found.length) throw new AppError("CART_BLOCKED", found.join(" "), "Remove these dishes, then preview again.");
 }
 
@@ -244,7 +252,7 @@ export async function previewGroup(userId: string, code: string) {
     return {
       group: await view(tx, loaded, userId),
       ...(await insertConfirmation(tx, { userId, cartHash: groupHash(loaded), total, stage: 1, groupId: loaded.group.id })),
-      total, second_confirmation_reasons: secondConfirmationReasons(total, null),
+      total, second_confirmation_reasons: secondConfirmationReasons(total),
     };
   });
 }
@@ -261,7 +269,7 @@ export async function placeGroup(userId: string, code: string, confirmationId: s
       throw new AppError("CART_CHANGED", "Someone changed the group order after the preview.", "Preview again and check it with the group.");
     }
     const total = totalOf(loaded.lines);
-    const reasons = secondConfirmationReasons(total, null);
+    const reasons = secondConfirmationReasons(total);
     if (reasons.length && confirmation.stage === 1) {
       const again = await insertConfirmation(tx, { userId, cartHash: groupHash(loaded), total, stage: 2, groupId: loaded.group.id });
       return { placed: false, status: "reconfirmation_required", total, message: `Not ordered yet. ${reasons.join(" ")}`, ...again,

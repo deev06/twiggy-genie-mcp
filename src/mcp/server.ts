@@ -60,7 +60,7 @@ export function createMcpServer(userId: string) {
 
   tool("add_to_cart", {
     title: "Add to cart",
-    description: "Add a dish. The quantity is added to any already in the cart. Refuses dishes that break the user's diet or allergens, closed restaurants, and totals above max_total.",
+    description: "Add a dish. The quantity is added to any already in the cart. Refuses dishes that break the user's diet or allergens, closed restaurants, and any total above the user's budget or a stated max_total.",
     input: c.addInput, output: c.cartOutput, annotations: WRITE,
   }, (i) => addToCart(userId, i));
 
@@ -90,7 +90,7 @@ export function createMcpServer(userId: string) {
 
   tool("place_order", {
     title: "Place the order",
-    description: "Order the previewed cart, only after the user said yes to the preview. Needs the confirmation_id from preview_order. Totals above ₹2,000 or the user's budget return reconfirmation_required and a new id instead of ordering.",
+    description: "Order the previewed cart, only after the user said yes to the preview. Needs the confirmation_id from preview_order. A total above ₹2,000 returns reconfirmation_required and a new confirmation_id: ask the user again and use it only if they say yes. The user's budget is a hard limit: nothing above it is ever ordered.",
     input: c.placeInput, output: c.placeOutput, annotations: DESTRUCTIVE,
   }, (i) => placeOrder(userId, i.confirmation_id));
 

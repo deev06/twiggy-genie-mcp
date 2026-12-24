@@ -28,7 +28,7 @@ export function ProfileFields({ profile }: { profile?: Account["profile"] }) {
         <label>City
           <select name="city" defaultValue={profile?.city ?? "Bengaluru"}>{CITIES.map((c) => <option key={c}>{c}</option>)}</select>
         </label>
-        <label>Usual budget (₹)<input name="budget" type="number" min={50} max={100000} defaultValue={profile?.budget ?? ""} placeholder="No limit" /></label>
+        <label>Budget per order (₹)<input name="budget" type="number" min={50} max={100000} defaultValue={profile?.budget ?? ""} placeholder="No limit" /></label>
       </div>
       <label>Delivery address<input name="address" required maxLength={200} defaultValue={profile?.address} placeholder="Flat, building, street" autoComplete="street-address" /></label>
     </>

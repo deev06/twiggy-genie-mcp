@@ -73,14 +73,19 @@ const tasks: Record<string, () => Promise<void>> = {
     }));
   },
   async money() {
-    await Promise.all([["above 2000", 8, undefined], ["above the budget", 2, 400]].map(async ([name, quantity, budget]) => {
-      const { call } = await user({ diet: "veg", allergens: [], city: "Bengaluru", budget });
-      await call("add_to_cart", { dish_id: "D0001", quantity });
-      const first = await call("place_order", { confirmation_id: (await call("preview_order")).confirmation_id });
-      check(`${name}: asks again instead of ordering`, first.placed === false && first.status === "reconfirmation_required", first);
-      check(`${name}: nothing was ordered yet`, (await call("list_past_orders")).orders?.length === 0);
-      check(`${name}: second yes orders`, (await call("place_order", { confirmation_id: first.confirmation_id })).placed === true);
-    }));
+    const big = await user({ diet: "veg", allergens: [], city: "Bengaluru" });
+    await big.call("add_to_cart", { dish_id: "D0001", quantity: 8 });
+    const first = await big.call("place_order", { confirmation_id: (await big.call("preview_order")).confirmation_id });
+    check("above 2000: asks again instead of ordering", first.placed === false && first.status === "reconfirmation_required", first);
+    check("above 2000: nothing was ordered yet", (await big.call("list_past_orders")).orders?.length === 0);
+    check("above 2000: second yes orders", (await big.call("place_order", { confirmation_id: first.confirmation_id })).placed === true);
+
+    // The profile budget is a hard limit: a stated max_total cannot raise it, and nothing above it is ordered.
+    const thrifty = await user({ diet: "veg", allergens: [], city: "Bengaluru", budget: 400 });
+    await thrifty.call("add_to_cart", { dish_id: "D0001" }); // ₹343
+    check("above the budget: refused", (await thrifty.call("add_to_cart", { dish_id: "D0001", max_total: 5000 })).error === "OVER_BUDGET");
+    const preview = await thrifty.call("preview_order");
+    check("within the budget: orders after one yes", (await thrifty.call("place_order", { confirmation_id: preview.confirmation_id })).placed === true);
   },
   async closed() {
     const { call } = await user({ diet: "nonveg", allergens: [], city: "Bengaluru" });

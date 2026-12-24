@@ -53,7 +53,7 @@ npx @modelcontextprotocol/inspector --cli https://twiggy-genie-mcp.vercel.app/mc
 | `track_order`, `cancel_order` | Status; cancelling works until cooking starts |
 | `update_cart_item`, `clear_cart`, `list_past_orders` | Extras for edits and "my usual" |
 
-Above ₹2,000, or above the user's budget, the first `place_order` orders nothing. It returns `reconfirmation_required` with a new id to use after a second yes.
+Above ₹2,000, the first `place_order` orders nothing. It returns `reconfirmation_required` with a new id to use after a second yes. The profile budget is a hard limit per order: nothing above it is added, previewed or ordered, and a stated `max_total` can lower it but never raise it.
 
 ## Run it locally
 
@@ -106,7 +106,7 @@ How to read these numbers:
 - A first check of the live app on 21 Dec passed all 8 cases it ran (5 samples, 3 extras), with a median reply of 3.6 s.
 - Models vary between runs. The full set will be run again on the live app with the final model.
 
-**What failed and what changed.** All 12 failures in the first run were the same: no preview was shown. Genie listed options ("would you like A or B?") for requests that were already clear. It also searched for words such as "dinner" as if they were dish names, and treated the user's usual budget as a hard limit. The prompt now tells it to pick the best match and preview it, and `search_restaurants` ignores words that never name a dish, which helps every MCP client. Reports: [first run](eval-results/history/01-first-run.md), [latest](eval-results/latest.md).
+**What failed and what changed.** All 12 failures in the first run were the same: no preview was shown. Genie listed options ("would you like A or B?") for requests that were already clear. It also searched for words such as "dinner" as if they were dish names, and treated the user's budget per order as a hard limit. The prompt now tells it to pick the best match and preview it, and `search_restaurants` ignores words that never name a dish, which helps every MCP client. Reports: [first run](eval-results/history/01-first-run.md), [latest](eval-results/latest.md).
 
 ## Feature status
 

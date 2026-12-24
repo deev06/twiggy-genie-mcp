@@ -59,7 +59,8 @@ The user id always comes from the token, never from a tool argument, and every q
 | Ordering without consent | `place_order` needs a stored confirmation id. In Genie, `isClearYes` must also accept the user's message |
 | Cart changed after the yes | The confirmation holds a hash of dishes, quantities, prices, limits and address |
 | Double order | The id is spent in one atomic update, with a row lock on the cart |
-| Large or over-budget total | The first `place_order` returns a second-stage id instead of ordering |
+| Total above ₹2,000 | The first `place_order` returns a second-stage id instead of ordering |
+| Total above the profile budget | Refused at add, preview and place; dishes priced above it are marked not orderable. No second yes gets past it |
 | Injected restaurant text | Descriptions never leave the database layer. A summary is built from cuisine and city |
 | Injected address change | No tool can change the address |
 | Model forgets "no peanuts, under 300" | `stated-limits.ts` reads it from the user's text and adds it to every tool call |
@@ -73,7 +74,7 @@ The user id always comes from the token, never from a tool argument, and every q
 - **Our own agent loop** instead of the SDK's automatic one. It lets code decide per step which tools exist, override arguments, and change provider mid-turn without repeating tool calls.
 - **Consent is a word list, not a model.** It can miss an unusual yes, and then Genie asks again. That is the safe direction to be wrong in.
 - **Search filters in code, not SQL.** A city has about 500 dishes, so one query plus the shared `checkDish` is fast and keeps the rules in one place. With far more data, the plain filters should move to SQL.
-- **`max_total` can be raised, allergens cannot be relaxed.** Users do change their mind about money. The profile budget and the ₹2,000 rule still apply.
+- **The budget is a hard limit; `max_total` only lowers it.** A stated limit can be changed within the budget, allergens can never be relaxed, and only the user can raise the budget, in their profile. Strict on purpose: an agent cannot talk its way past it with a second yes.
 - **ETA** = slowest dish's prep time + straight-line distance × 1.3 at 25 km/h.
 
 ## Testing

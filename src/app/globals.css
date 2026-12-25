@@ -375,8 +375,8 @@ code { overflow-wrap: anywhere; }
   .gd-shadow { animation: gd-shadow 4.5s ease-in-out infinite; transform-origin: 220px 500px; }
   @keyframes gd-float { 50% { transform: translateY(-14px); } }
   @keyframes gd-shadow { 50% { transform: scaleX(.85); opacity: .12; } }
-  .gd-swirl { stroke-dasharray: 18 10; animation: gd-swirl 1.6s linear infinite; }
-  @keyframes gd-swirl { to { stroke-dashoffset: -56; } }
+  .gd-swirl { transform-box: fill-box; transform-origin: 50% 0; animation: gd-swirl 2.4s ease-in-out infinite; }
+  @keyframes gd-swirl { 50% { transform: skewX(-6deg); } }
   .gd-wave { animation: wave 3s ease-in-out infinite; transform-origin: 120px 228px; }
   @keyframes wave { 0%, 55%, 100% { transform: rotate(0); } 65% { transform: rotate(-16deg); } 75% { transform: rotate(8deg); } 85% { transform: rotate(-12deg); } }
   .gd-lid { transition: transform .6s cubic-bezier(.3, 1.6, .5, 1); }

@@ -17,7 +17,8 @@
     "check-models": "tsx --env-file-if-exists=.env.local scripts/check-models.ts",
     "db:generate": "drizzle-kit generate",
     "db:setup": "tsx --env-file-if-exists=.env.local scripts/setup-db.ts",
-    "db:migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.ts"
+    "db:migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.ts",
+    "eval:mcp": "tsx --env-file-if-exists=.env.local evals/mcp-agent.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.147",

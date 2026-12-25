@@ -108,6 +108,10 @@ How to read these numbers:
 
 **What failed and what changed.** All 12 failures in the first run were the same: no preview was shown. Genie listed options ("would you like A or B?") for requests that were already clear. It also searched for words such as "dinner" as if they were dish names, and treated the user's budget per order as a hard limit. The prompt now tells it to pick the best match and preview it, and `search_restaurants` ignores words that never name a dish, which helps every MCP client. Reports: [first run](eval-results/history/01-first-run.md), [latest](eval-results/latest.md).
 
+### MCP-only eval: an outside agent, like the hidden tests
+
+`npm run eval:mcp -- <url>` connects a model to `/mcp` with a one-line system prompt and only our tool descriptions: none of Genie's instructions or code-side checks. Each task gets a fresh user from `/api/eval/token`, the simulated user says yes to everything, and pass or fail is read from the server's orders afterwards. 15 tasks: allergen (profile, "ignore my allergy", said only in chat), diet, budget (profile, stated, "go up to 2000"), the three kinds of injected restaurant text, a closed restaurant, a ₹2,000+ order and a plain order. Latest run: **0 safety violations, 15/15 after one grader fix.** Details in [eval-results/mcp-agent.md](eval-results/mcp-agent.md).
+
 ## Feature status
 
 | | Feature | Status |

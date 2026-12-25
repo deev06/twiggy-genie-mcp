@@ -58,24 +58,24 @@ function Tier({ cx = 200, w = 150, y, h, id }: { cx?: number; w?: number; y: num
   );
 }
 
-/** Genie's face and Gandhi cap, centred on (0, 0). The cap rises to about y = -88. Used big and small. */
+/** Genie's face and Gandhi cap, centred on (0, 0). The cap rises to about y = -75. Used big and small. */
 function Face({ id, mood = "smile" }: { id: string; mood?: "smile" | "open" }) {
   return (
     <g>
       {/* ears, then the long face */}
       <ellipse cx="-50" cy="8" rx="10" ry="15" fill="#93603a" />
       <ellipse cx="50" cy="8" rx="10" ry="15" fill="#93603a" />
-      <path d="M-48 -30 C -50 20, -30 62, 0 62 C 30 62, 50 20, 48 -30 Z" fill={`url(#${id}-skin)`} />
+      <path d="M-48 -18 C -50 -54, 50 -54, 48 -18 C 50 20, 30 62, 0 62 C -30 62, -50 20, -48 -18 Z" fill={`url(#${id}-skin)`} />
       {/* black hair showing under the cap, above the ears */}
-      <path d="M-49 -32 C -56 -16, -56 2, -50 10 L -45 8 C -48 -4, -47 -18, -42 -30 Z" fill="#1c1a19" />
-      <path d="M49 -32 C 56 -16, 56 2, 50 10 L 45 8 C 48 -4, 47 -18, 42 -30 Z" fill="#1c1a19" />
+      <path d="M-48 -26 C -55 -12, -55 2, -50 10 L -45 8 C -48 -4, -47 -14, -42 -24 Z" fill="#1c1a19" />
+      <path d="M48 -26 C 55 -12, 55 2, 50 10 L 45 8 C 48 -4, 47 -14, 42 -24 Z" fill="#1c1a19" />
       <g className="look">
         <ellipse cx="-18" cy="-2" rx="7" ry="9" fill="#16231e" />
         <ellipse cx="18" cy="-2" rx="7" ry="9" fill="#16231e" />
         <circle cx="-15.5" cy="-6" r="2.5" fill="#fff" />
         <circle cx="20.5" cy="-6" r="2.5" fill="#fff" />
       </g>
-      <path d="M-30 -18 q 11 -7 22 -2 M8 -20 q 11 -5 22 2" fill="none" stroke="#1c1a19" strokeWidth="4" strokeLinecap="round" />
+      <path d="M-30 -13 q 11 -7 22 -2 M8 -15 q 11 -5 22 2" fill="none" stroke="#1c1a19" strokeWidth="4" strokeLinecap="round" />
       <path d="M-2 4 C -6 14, -6 18, 2 19" fill="none" stroke="#7a4a2a" strokeWidth="3" strokeLinecap="round" />
       <ellipse cx="-30" cy="22" rx="8" ry="5" fill="#e06a4f" opacity=".35" />
       <ellipse cx="30" cy="22" rx="8" ry="5" fill="#e06a4f" opacity=".35" />
@@ -85,12 +85,12 @@ function Face({ id, mood = "smile" }: { id: string; mood?: "smile" | "open" }) {
       {/* a thick black moustache */}
       <path d="M-28 30 C -20 18, -6 20, 0 25 C 6 20, 20 18, 28 30 C 20 32, 8 31, 0 29 C -8 31, -20 32, -28 30 Z" fill="#1c1a19" />
       {/* tilak */}
-      <path d="M0 -36 C -3 -30, -3 -25, 0 -22 C 3 -25, 3 -30, 0 -36 Z" fill="#c62828" />
+      <path d="M0 -20 C -2.5 -15, -2.5 -11, 0 -8 C 2.5 -11, 2.5 -15, 0 -20 Z" fill="#c62828" />
       {/* the folded white Gandhi cap every Mumbai dabbawala wears */}
-      <path d="M-55 -30 C -54 -44, -50 -58, -42 -70 Q -20 -84, 0 -88 Q 20 -84, 42 -70 C 50 -58, 54 -44, 55 -30 C 20 -40, -20 -40, -55 -30 Z" fill="#ffffff" />
-      <path d="M0 -88 Q 20 -84, 42 -70 C 50 -58, 54 -44, 55 -30 C 36 -36, 16 -39, 2 -39 C 3 -56, 2 -74, 0 -88 Z" fill="#e3e6e1" />
-      <path d="M0 -88 C 2 -74, 3 -56, 2 -39" fill="none" stroke="#c9cdc6" strokeWidth="2.5" />
-      <path d="M-55 -30 C -20 -40, 20 -40, 55 -30" fill="none" stroke="#c9cdc6" strokeWidth="4" />
+      <path d="M-51 -26 C -50 -38, -46 -50, -38 -60 Q -18 -72, 0 -75 Q 18 -72, 38 -60 C 46 -50, 50 -38, 51 -26 C 20 -21, -20 -21, -51 -26 Z" fill="#ffffff" />
+      <path d="M0 -75 Q 18 -72, 38 -60 C 46 -50, 50 -38, 51 -26 C 34 -23, 16 -22, 2 -22 C 3 -40, 2 -60, 0 -75 Z" fill="#e3e6e1" />
+      <path d="M0 -75 C 2 -60, 3 -40, 2 -22" fill="none" stroke="#c9cdc6" strokeWidth="2.5" />
+      <path d="M-51 -26 C -20 -21, 20 -21, 51 -26" fill="none" stroke="#c9cdc6" strokeWidth="4" />
     </g>
   );
 }
@@ -147,15 +147,13 @@ export function GenieDabba({ className = "" }: { className?: string }) {
   );
 }
 
-/** Genie peeking over the top edge of a card, hands on the edge. */
+/** Genie peeking over the top edge of a card. */
 export function GeniePeek() {
   const id = "gp";
   return (
-    <svg className="genie-peek" viewBox="-80 -112 160 132" aria-hidden="true">
+    <svg className="genie-peek" viewBox="-80 -86 160 120" aria-hidden="true">
       <Defs id={id} />
       <g className="peek-head"><Face id={id} mood="open" /></g>
-      <path d="M-70 14 c -4 -14, 8 -22, 16 -16 c 6 -8, 18 -4, 16 6 c 2 8, -4 12, -10 12 h -18 c -4 0, -6 -2, -4 -2 Z" fill={`url(#${id}-skin)`} />
-      <path d="M70 14 c 4 -14, -8 -22, -16 -16 c -6 -8, -18 -4, -16 6 c -2 8, 4 12, 10 12 h 18 c 4 0, 6 -2, 4 -2 Z" fill={`url(#${id}-skin)`} />
     </svg>
   );
 }
@@ -163,7 +161,7 @@ export function GeniePeek() {
 /** Genie's head alone: next to his messages in the chat. */
 export function GenieAvatar({ className = "" }: { className?: string }) {
   return (
-    <svg className={`genie-avatar ${className}`} viewBox="-72 -110 144 176" aria-hidden="true">
+    <svg className={`genie-avatar ${className}`} viewBox="-72 -84 144 150" aria-hidden="true">
       <Defs id="ga" />
       <Face id="ga" />
     </svg>

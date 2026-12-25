@@ -1,9 +1,9 @@
 /** Group orders: each person's own diet and allergies, severe allergies for everyone, and the host's yes. */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { updateProfile } from "@/services/auth";
+import { createGuest, updateProfile, userIdForToken } from "@/services/auth";
 import { addToCart, viewCart } from "@/services/cart";
 import {
-  getGroup, joinGroup, myGroups, placeGroup, previewGroup, setGroupItem, shareAllergens, startGroup,
+  getGroup, joinGroup, myGroups, placeGroup, previewGroup, setGroupItem, setGroupName, shareAllergens, startGroup,
 } from "@/services/groups";
 import { placeOrder, previewOrder, trackOrder } from "@/services/orders";
 import { newUser, useDatabase } from "../db";
@@ -24,6 +24,24 @@ async function party() {
 }
 
 describe("group orders", () => {
+  it("asks guests what to call them, and uses that name in this group only", async () => {
+    const host = await newUser({ city: "Bengaluru" });
+    const guests = await Promise.all([createGuest(), createGuest()]);
+    const [a, b] = await Promise.all(guests.map(async (g) => (await userIdForToken(g.token))!));
+    const { code } = await startGroup(host.userId, "R001");
+    await joinGroup(a!, code);
+    const joined = await joinGroup(b!, code);
+    expect(joined.ask_your_name).toBe(true);
+    expect((await getGroup(host.userId, code)).ask_your_name).toBe(false); // a real account already has a name
+    expect(joined.members.map((m) => m.name).slice(1)).toEqual(["Guest", "Guest 2"]);
+    const named = await setGroupName(b!, code, "  Priya <b>\u0000 ");
+    expect(named.ask_your_name).toBe(false);
+    expect(named.members.find((m) => m.is_you)!.name).toBe("Priya b");
+    await expect(setGroupName(a!, code, "   ")).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    const other = await startGroup(host.userId, "R001");
+    expect((await joinGroup(b!, other.code)).members.find((m) => m.is_you)!.name).toBe("Guest"); // only in that group
+  });
+
   it("is switched off unless FEATURE_GROUP_ORDERS=on", async () => {
     delete process.env.FEATURE_GROUP_ORDERS;
     const { userId } = await newUser({ city: "Bengaluru" });

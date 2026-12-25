@@ -23,12 +23,14 @@ const MAX_MEMBERS = 12;
 const MAX_QUANTITY = 20;
 const CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I/L, which people misread
 
-type Member = { userId: string; name: string; sharesAllergens: boolean; profile: Profile };
+type Member = { userId: string; name: string; sharesAllergens: boolean; profile: Profile; isGuest: boolean; named: boolean };
 type Line = { userId: string; dish: Dish; quantity: number };
 type Loaded = { group: Group; restaurant: Restaurant; host: Member; members: Member[]; lines: Line[]; shared: string[] };
 
 export type GroupView = {
   code: string; status: Group["status"]; is_host: boolean;
+  /** A guest who has not said what to call them yet, so the page asks. */
+  ask_your_name: boolean;
   restaurant: { restaurant_id: string; name: string; cuisine: string };
   host_name: string; delivery_address: string;
   /** Allergies someone marked as severe: no dish in the group may contain them. */
@@ -53,10 +55,13 @@ async function load(tx: Tx, code: string, lock = false): Promise<Loaded> {
   const [group] = lock ? await query.for("update") : await query;
   if (!group) throw new AppError("NOT_FOUND", "There is no group with that code.");
   const [restaurant] = await tx.select().from(restaurants).where(eq(restaurants.id, group.restaurantId));
-  const memberRows = await tx.select({ m: groupMembers, name: users.name, profile: profiles }).from(groupMembers)
+  const memberRows = await tx.select({ m: groupMembers, name: users.name, email: users.email, profile: profiles }).from(groupMembers)
     .innerJoin(users, eq(users.id, groupMembers.userId)).innerJoin(profiles, eq(profiles.userId, groupMembers.userId))
     .where(eq(groupMembers.groupId, group.id)).orderBy(asc(groupMembers.joinedAt));
-  const members = memberRows.map(({ m, name, profile }) => ({ userId: m.userId, name, sharesAllergens: m.sharesAllergens, profile }));
+  const members = memberRows.map(({ m, name, email, profile }) => ({
+    userId: m.userId, name: m.displayName ?? name, sharesAllergens: m.sharesAllergens, profile,
+    isGuest: email.endsWith("@guest.invalid"), named: m.displayName !== null,
+  }));
   const lineRows = await tx.select({ item: groupItems, dish: dishes }).from(groupItems)
     .innerJoin(dishes, eq(dishes.id, groupItems.dishId)).where(eq(groupItems.groupId, group.id)).orderBy(asc(groupItems.dishId));
   const host = members.find((m) => m.userId === group.hostUserId)!;
@@ -109,6 +114,7 @@ async function view(tx: Tx, loaded: Loaded, userId: string): Promise<GroupView> 
   }
   return {
     code: loaded.group.code, status: loaded.group.status, is_host: userId === loaded.group.hostUserId,
+    ask_your_name: me.isGuest && !me.named,
     restaurant: { restaurant_id: loaded.restaurant.id, name: loaded.restaurant.name, cuisine: loaded.restaurant.cuisine },
     host_name: named.get(loaded.host.userId)!, delivery_address: addressOf(loaded.host), shared_allergens: loaded.shared,
     members: loaded.members.map((m) => {
@@ -205,6 +211,20 @@ export async function setGroupItem(userId: string, code: string, dishId: string,
       await tx.insert(groupItems).values({ groupId: loaded.group.id, userId: owner.userId, dishId, quantity })
         .onConflictDoUpdate({ target: [groupItems.groupId, groupItems.userId, groupItems.dishId], set: { quantity } });
     }
+    return view(tx, await load(tx, code), userId);
+  });
+}
+
+/** What the group calls this person, in this group only. Mostly for guests, who are all called "Guest". */
+export async function setGroupName(userId: string, code: string, rawName: string) {
+  enabled();
+  const name = rawName.replace(/[\p{C}<>]/gu, "").replace(/\s+/g, " ").trim().slice(0, 30);
+  if (!name) throw new AppError("INVALID_INPUT", "Type a name for the group to call you.");
+  return getDb().transaction(async (tx) => {
+    const loaded = await load(tx, code, true);
+    memberOf(loaded, userId);
+    await tx.update(groupMembers).set({ displayName: name })
+      .where(and(eq(groupMembers.groupId, loaded.group.id), eq(groupMembers.userId, userId)));
     return view(tx, await load(tx, code), userId);
   });
 }

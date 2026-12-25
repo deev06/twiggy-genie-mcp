@@ -157,6 +157,8 @@ export const groupMembers = pgTable("group_members", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   /** "My allergies are severe": then nobody in the group may order a dish containing them. */
   sharesAllergens: boolean("shares_allergens").notNull().default(false),
+  /** What a guest asked the group to call them, in this group only. Null = their account name. */
+  displayName: text("display_name"),
   joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.groupId, t.userId] }), index("group_members_user_idx").on(t.userId)]);
 export const groupItems = pgTable("group_items", {

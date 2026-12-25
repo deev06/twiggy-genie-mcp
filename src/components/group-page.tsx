@@ -77,6 +77,16 @@ function Group({ code, account }: { code: string; account: Account }) {
         <section className="group-head">
           <h1>{group.restaurant.name}</h1>
           <p>{group.restaurant.cuisine}. Ordered by {group.host_name}, delivered to {group.delivery_address}.</p>
+          {group.ask_your_name && (
+            <form className="your-name" onSubmit={(e) => {
+              e.preventDefault();
+              const name = new FormData(e.currentTarget).get("name");
+              act(() => api<GroupView>(`/api/groups/${code}/name`, "PUT", { name }), setGroup);
+            }}>
+              <label>What should the group call you?<input name="name" required maxLength={30} autoComplete="given-name" placeholder="Your first name" /></label>
+              <button disabled={busy}>Save name</button>
+            </form>
+          )}
           {open && (
             <div className="invite">
               <input readOnly value={link} aria-label="Invite link" onFocus={(e) => e.target.select()} />

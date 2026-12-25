@@ -646,3 +646,11 @@ code { overflow-wrap: anywhere; }
 
 /* past orders after the third fold away */
 .history .more { margin-top: 6px; font-weight: 600; }
+
+/* the chit that says who Genie is: a dabbawala's tag tied to the tiffin */
+.dabba-tag { position: relative; max-width: 340px; margin: -18px 0 0 auto; padding: 14px 18px 14px 30px; background: #fff8e1; color: var(--ink);
+  border-radius: 6px 14px 14px 6px; font-size: .9375rem; line-height: 1.45; rotate: -2deg; box-shadow: 0 14px 30px #0a33274d; }
+.dabba-tag b { display: block; font-family: var(--font-display), sans-serif; font-size: 1.0625rem; margin-bottom: 2px; }
+.dabba-tag::before { content: ""; position: absolute; left: 11px; top: 50%; width: 9px; height: 9px; border-radius: 50%; background: var(--leaf-deep, #0a3327); translate: 0 -50%; box-shadow: 0 0 0 3px #e9dcb4; }
+@media (max-width: 900px) { .dabba-tag { margin: 4px auto 0; rotate: 0deg; } }
+@media (max-width: 900px) { .dabba-tag { padding: 8px 14px 8px 28px; margin-top: -8px; } .dabba-tag span { display: none; } .dabba-tag b { margin: 0; } }

@@ -89,7 +89,9 @@ export const previewOutput = cartOutput.extend({
 export const orderOutput = z.object({
   order_id: z.string(), status: z.string(), restaurant: z.string(), restaurant_id: z.string(),
   items: z.array(z.object({ dish_id: z.string(), name: z.string(), quantity: z.number(), price: z.number() })),
-  total: z.number(), delivery_address: z.string(), eta_minutes: z.number(), placed_at: z.string(), can_cancel: z.boolean(),
+  total: z.number(), delivery_address: z.string(), eta_minutes: z.number(), placed_at: z.string(),
+  arrives_at: z.string().describe("When the order is expected at the door. The demo kitchen and rider are faster than eta_minutes"),
+  can_cancel: z.boolean(),
   timeline: z.array(z.object({ status: z.string(), at: z.string() })),
 });
 export const placeOutput = z.object({

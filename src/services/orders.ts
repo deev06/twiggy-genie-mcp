@@ -7,7 +7,7 @@ import { newId } from "@/lib/ids";
 import { getProfile } from "./auth";
 import { cartEta, cartHash, cartView, clearCart, lineProblems, loadCart, lockCart, type LoadedCart } from "./cart";
 import { checkDish, orderLimit, overLimitError, secondConfirmationReasons } from "./guardrails";
-import { canCancel, isFinal, reached } from "./lifecycle";
+import { canCancel, isFinal, reached, schedule } from "./lifecycle";
 
 const CONFIRMATION_MINUTES = 10;
 
@@ -125,6 +125,7 @@ export async function views(tx: Tx, list: Order[]): Promise<OrderOutput[]> {
     order_id: o.id, status: o.status, restaurant_id: o.restaurantId, restaurant: names.find((n) => n.id === o.restaurantId)!.name,
     items: items.filter((i) => i.orderId === o.id).map((i) => ({ dish_id: i.dishId, name: i.name, quantity: i.quantity, price: i.price })),
     total: o.total, delivery_address: o.address, eta_minutes: o.etaMinutes, placed_at: o.placedAt.toISOString(),
+    arrives_at: schedule(o).at(-1)!.at.toISOString(),
     can_cancel: canCancel(o.status),
     timeline: events.filter((e) => e.orderId === o.id).map((e) => ({ status: e.status, at: e.at.toISOString() })),
   }));

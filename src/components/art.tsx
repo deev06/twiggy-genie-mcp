@@ -121,11 +121,6 @@ export function GenieDabba({ className = "" }: { className?: string }) {
           <Tier {...T} y={368} h={34} id={id} />
           <Tier {...T} y={332} h={34} id={id} />
           <Tier {...T} y={296} h={34} id={id} />
-          {/* painted like a real dabbawala tiffin: a station, a building and a floor code, so it reaches the right door */}
-          <g className="gd-code" fontFamily="var(--font-display), sans-serif" fontWeight="700" textAnchor="middle">
-            <text x={T.cx} y="361" fontSize="15" fill="#c62828" letterSpacing="1">3·VLP·9E</text>
-            <text x={T.cx} y="398" fontSize="13" fill="#1d6b45" letterSpacing="1">12 ★</text>
-          </g>
           <ellipse cx={T.cx} cy="297" rx="50" ry="6.5" fill="#e9a23b" />
           <circle cx={T.cx - 18} cy="296" r="2.2" fill="#fff6dc" /><circle cx={T.cx + 6} cy="298" r="2.2" fill="#fff6dc" /><circle cx={T.cx + 22} cy="295.5" r="2" fill="#7a9a3a" />
           <g className="gd-steam" fill="none" stroke="#ffffff" strokeWidth="5" strokeLinecap="round" opacity="0">

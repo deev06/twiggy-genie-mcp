@@ -110,8 +110,8 @@ export function AuthScreen({ onDone, invite = false }: { onDone: (a: Account) =>
           <GenieDabba className={wish ? "open" : ""} />
           {!invite && (
             <p className="dabba-tag">
-              <b>Meet Genie, a Mumbai dabbawala.</b>
-              <span>For over a century, Mumbai&apos;s dabbawalas have carried home-cooked lunch across the city, famous for almost never reaching the wrong door. Genie brings that care to your order.</span>
+              <b>Genie is dressed like a Mumbai dabbawala.</b>
+              <span>For over a century they have carried home-cooked lunch across Mumbai, famous for almost never reaching the wrong door. Genie brings that care to every city he delivers in.</span>
             </p>
           )}
         </div>

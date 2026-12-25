@@ -16,7 +16,7 @@ export function GroupPage({ code }: { code: string }) {
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
   useEffect(() => { api<Account>("/api/profile").then(setAccount, () => setAccount(null)); }, []);
   if (account === undefined) return <main className="loading" aria-busy="true">Opening the group order…</main>;
-  if (!account) return <AuthScreen onDone={setAccount} />;
+  if (!account) return <AuthScreen onDone={setAccount} invite />;
   return <Group code={code} account={account} />;
 }
 

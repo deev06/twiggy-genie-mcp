@@ -64,7 +64,7 @@ function Ordering({ account, onAccount, groupOrders }: { account: Account; onAcc
         </button>
         <nav>
           <a href="/trick">Try to trick Genie</a>
-          <button onClick={() => setDialog("connect")}>Use in Claude</button>
+          <button className="wide-only" onClick={() => setDialog("connect")}>Use in Claude</button>
           <button onClick={logOut}>Log out</button>
         </nav>
       </header>

@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { GenieEvent } from "@/agent/genie";
 import type { CartOutput, OrderOutput } from "@/contract";
+import { PackingTiffin, Shield } from "./art";
+import { FIRST_WISH } from "./auth-screen";
 import { api, STATUS_TEXT, streamPost } from "./client";
 import { speak, stopSpeaking, useListening, type VoiceLang, useVoices, shortName } from "./voice";
 
@@ -51,6 +53,8 @@ export function Chat({ name, cart, news, onCart, onOrder, onStopped, onTurnEnd }
     api<{ chat_id: string | null; messages: { role: string; text: string }[] }>("/api/chat").then((c) => {
       setChatId(c.chat_id);
       setMessages((now) => (now.length ? now : c.messages.map((m) => blank(m.role === "user" ? "user" : "genie", m.text))));
+      const wish = sessionStorage.getItem(FIRST_WISH); // typed on the landing page before signing in
+      if (wish) { sessionStorage.removeItem(FIRST_WISH); send(wish); }
     }, () => {});
   }, []);
   useEffect(() => { if (news) setMessages((m) => [...m, blank("news", `${STATUS_TEXT[news.status]}: ${news.restaurant}`)]); }, [news]);
@@ -142,7 +146,7 @@ export function Chat({ name, cart, news, onCart, onOrder, onStopped, onTurnEnd }
         {messages.map((m, i) => (
           <article key={i} className={`message ${m.role}${m.failed ? " failed" : ""}`}>
             {m.steps.length > 0 && <Trace steps={m.steps} />}
-            {m.text ? <p>{m.text.replaceAll("**", "")}</p> : m.role === "genie" && busy && i === messages.length - 1 && <p className="thinking">Genie is on it…</p>}
+            {m.text ? <p>{m.text.replaceAll("**", "")}</p> : m.role === "genie" && busy && i === messages.length - 1 && <Packing steps={m.steps} />}
             {m.retry && i === messages.length - 1 && !busy && (
               <button className="secondary retry" onClick={() => send(m.retry!)}>Try again</button>
             )}
@@ -176,7 +180,8 @@ export function Chat({ name, cart, news, onCart, onOrder, onStopped, onTurnEnd }
             ? <button type="button" className="primary" onClick={voice.done}>Done</button>
             : <button className="primary" disabled={!draft.trim()}>Send</button>}
       </form>
-      <div className="voice-options">
+      <details className="voice-options">
+        <summary>Voice settings</summary>
         <label><input type="checkbox" checked={speakReplies} onChange={(e) => setSpeakReplies(e.target.checked)} /> Read replies aloud</label>
         <label>Voice language
           <select value={lang} onChange={(e) => setLang(e.target.value as VoiceLang)}>
@@ -192,7 +197,7 @@ export function Chat({ name, cart, news, onCart, onOrder, onStopped, onTurnEnd }
             </select>
           </label>
         )}
-      </div>
+      </details>
     </main>
   );
 }
@@ -242,11 +247,23 @@ function Trace({ steps }: { steps: ToolStep[] }) {
       {steps.map((s) => (
         <li key={s.id} className={s.ok === undefined ? "running" : s.ok ? "ok" : "blocked"}>
           <details>
-            <summary>{describe(s)}</summary>
+            <summary>{s.ok === false && <Shield />}{describe(s)}</summary>
             <pre>{`${s.name}(${JSON.stringify(s.args, null, 2)})${s.ms === undefined ? "" : `\n\n${s.ms} ms\n${JSON.stringify(s.data, null, 2).slice(0, 4000)}`}`}</pre>
           </details>
         </li>
       ))}
     </ul>
+  );
+}
+
+/** While Genie works: the tiffin packs itself and the line says what he is doing right now. */
+function Packing({ steps }: { steps: ToolStep[] }) {
+  const last = steps.at(-1);
+  const line = !last ? "Reading your wish" : last.ok === undefined ? describe(last) : "Packing your answer";
+  return (
+    <p className="packing" aria-live="polite">
+      <PackingTiffin />
+      <span key={line}>{line}…</span>
+    </p>
   );
 }

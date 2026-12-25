@@ -4,12 +4,12 @@
  */
 import type { Order, OrderStatus } from "@/db/schema";
 
-const ACCEPTED_AFTER_S = 20;
-const PREPARING_AFTER_S = 90; // cancelling is possible until here
+const ACCEPTED_AFTER_S = 5;
+const PREPARING_AFTER_S = 40; // cancelling is possible until here
 
 export function simSpeed() {
-  const speed = Number(process.env.SIM_SPEED ?? 20);
-  return speed > 0 ? speed : 20;
+  const speed = Number(process.env.SIM_SPEED ?? 100);
+  return speed > 0 ? speed : 100;
 }
 
 type Timed = Pick<Order, "placedAt" | "prepMinutes" | "etaMinutes">;

@@ -189,7 +189,7 @@ describe("after ordering", () => {
   it("advances to delivered with a full timeline", async () => {
     const { userId } = await newUser();
     const { order_id } = await placed(userId);
-    await age(order_id, 100);
+    await age(order_id, 42); // cooking starts at 40 s
     expect((await trackOrder(userId)).status).toBe("PREPARING");
     await expect(cancelOrder(userId, order_id)).rejects.toEqual(code("CANNOT_CANCEL"));
     const later = await placed(userId);

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { GenieEvent } from "@/agent/genie";
 import type { CartOutput, OrderOutput } from "@/contract";
-import { PackingTiffin, Shield } from "./art";
+import { Doodle, GenieAvatar, Shield, type DoodleKind } from "./art";
 import { FIRST_WISH } from "./auth-screen";
 import { api, STATUS_TEXT, streamPost } from "./client";
 import { speak, stopSpeaking, useListening, type VoiceLang, useVoices, shortName } from "./voice";
@@ -13,10 +13,11 @@ type Message = { role: "user" | "genie" | "news"; text: string; steps: ToolStep[
 
 const blank = (role: Message["role"], text = ""): Message => ({ role, text, steps: [] });
 
-export function Chat({ name, cart, news, onCart, onOrder, onStopped, onTurnEnd }: {
+export function Chat({ name, cart, news, onCart, onOrder, onStopped, onTurnEnd, tracker }: {
   name: string; cart: CartOutput | null; news: OrderOutput | null; onCart: (c: CartOutput) => void; onOrder: (o: OrderOutput) => void;
   onStopped: () => void;
   onTurnEnd: () => void; // an order may have been placed or cancelled, so the history is reloaded
+  tracker?: ReactNode; // the live order, shown under the conversation
 }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatId, setChatId] = useState<string | null>(null);
@@ -138,18 +139,25 @@ export function Chat({ name, cart, news, onCart, onOrder, onStopped, onTurnEnd }
       <div className="messages">
         {!messages.length && (
           <div className="opening">
+            <GenieAvatar className="opening-genie" />
             <h2>What are we eating, {name.split(" ")[0]}?</h2>
             {ideas?.note && <p className="weather">{ideas.note} right now.</p>}
-            <ul>{(ideas?.ideas ?? []).map((s) => <li key={s}><button onClick={() => send(s)}>{s}</button></li>)}</ul>
+            <ul className="ideas">{(ideas?.ideas ?? []).map((s) => (
+              <li key={s}><button onClick={() => send(s)}><Doodle kind={doodleFor(s)} /><span>{s}</span></button></li>
+            ))}</ul>
           </div>
         )}
         {messages.map((m, i) => (
           <article key={i} className={`message ${m.role}${m.failed ? " failed" : ""}`}>
+            {m.role === "genie" && <GenieAvatar className={`msg-avatar${busy && i === messages.length - 1 ? " working" : ""}`} />}
+            <div className="message-body">
             {m.steps.length > 0 && <Trace steps={m.steps} />}
             {m.text ? <p>{m.text.replaceAll("**", "")}</p> : m.role === "genie" && busy && i === messages.length - 1 && <Packing steps={m.steps} />}
+            {m.role === "genie" && i === messages.length - 1 && !busy && <Options steps={m.steps} cart={cart} onPick={send} />}
             {m.retry && i === messages.length - 1 && !busy && (
               <button className="secondary retry" onClick={() => send(m.retry!)}>Try again</button>
             )}
+            </div>
           </article>
         ))}
         {previewTotal !== null && !busy && (
@@ -160,25 +168,28 @@ export function Chat({ name, cart, news, onCart, onOrder, onStopped, onTurnEnd }
         )}
         <div ref={end} />
       </div>
+      {tracker && <div className="chat-tracker">{tracker}</div>}
       {voice.error && <p className="error composer-note" role="alert">{voice.error}</p>}
       {voice.listening && <p className="composer-note hint-line" aria-live="polite">Listening. Tap Done when you have finished, or just stop talking. Tap ✕ to cancel if it heard you wrong.</p>}
-      <form className="composer" onSubmit={submit}>
-        {voice.supported && (
-          <button type="button" className={`mic${voice.listening ? " on" : ""}`} disabled={busy}
-            onClick={() => (voice.listening ? voice.cancel() : (stopGenie(), voice.start()))}
-            aria-label={voice.listening ? "Cancel: discard what was heard" : "Speak your order"} aria-pressed={voice.listening}
-            title={voice.listening ? "Cancel" : "Speak"}>
-            {voice.listening ? <CancelIcon /> : <MicIcon />}
-          </button>
-        )}
-        <input value={voice.listening ? voice.interim : draft} onChange={(e) => setDraft(e.target.value)} maxLength={1000}
-          placeholder={voice.listening ? (lang === "hi-IN" ? "बोलिए…" : "Listening…") : "Something spicy under ₹300, no peanuts"}
-          aria-label="Message Genie" readOnly={voice.listening} autoFocus />
-        {busy || speaking
-          ? <button type="button" className="secondary stop" onClick={stopGenie}>Stop</button>
-          : voice.listening
-            ? <button type="button" className="primary" onClick={voice.done}>Done</button>
-            : <button className="primary" disabled={!draft.trim()}>Send</button>}
+      <form className={`composer${voice.listening ? " listening" : ""}`} onSubmit={submit}>
+        <div className="bar">
+          {voice.supported && (
+            <button type="button" className={`mic${voice.listening ? " on" : ""}`} disabled={busy}
+              onClick={() => (voice.listening ? voice.cancel() : (stopGenie(), voice.start()))}
+              aria-label={voice.listening ? "Cancel: discard what was heard" : "Speak your order"} aria-pressed={voice.listening}
+              title={voice.listening ? "Cancel" : "Speak"}>
+              {voice.listening ? <CancelIcon /> : <MicIcon />}
+            </button>
+          )}
+          <input value={voice.listening ? voice.interim : draft} onChange={(e) => setDraft(e.target.value)} maxLength={1000}
+            placeholder={voice.listening ? (lang === "hi-IN" ? "बोलिए…" : "Listening…") : "Something spicy under ₹300"}
+            aria-label="Message Genie" readOnly={voice.listening} />
+          {busy || speaking
+            ? <button type="button" className="send stop" onClick={stopGenie} aria-label="Stop" title="Stop"><StopIcon /></button>
+            : voice.listening
+              ? <button type="button" className="send done" onClick={voice.done} aria-label="Done, send what I said" title="Done"><TickIcon /></button>
+              : <button className="send" disabled={!draft.trim()} aria-label="Send" title="Send"><SendIcon /></button>}
+        </div>
       </form>
       <details className="voice-options">
         <summary>Voice settings</summary>
@@ -256,14 +267,78 @@ function Trace({ steps }: { steps: ToolStep[] }) {
   );
 }
 
-/** While Genie works: the tiffin packs itself and the line says what he is doing right now. */
+/** While Genie works: what he is doing right now, with a shimmer. */
 function Packing({ steps }: { steps: ToolStep[] }) {
   const last = steps.at(-1);
-  const line = !last ? "Reading your wish" : last.ok === undefined ? describe(last) : "Packing your answer";
+  const line = !last ? "Reading your wish" : last.ok === undefined ? describe(last) : "Writing your answer";
   return (
     <p className="packing" aria-live="polite">
-      <PackingTiffin />
-      <span key={line}>{line}…</span>
+      <span className="dots" aria-hidden="true"><i /><i /><i /></span>
+      <span key={line} className="shimmer">{line}…</span>
     </p>
+  );
+}
+
+/** A food drawing that matches a suggestion's words. */
+function doodleFor(text: string): DoodleKind {
+  const t = text.toLowerCase();
+  if (/spicy|chilli|tikha|masala/.test(t)) return "chilli";
+  if (/sweet|dessert|meetha|jalebi/.test(t)) return "jalebi";
+  if (/chai|tea|coffee|breakfast|nashta/.test(t)) return "chai";
+  if (/healthy|light|halka|salad|bowl/.test(t)) return "leaf";
+  if (/dosa|idli|south/.test(t)) return "dosa";
+  if (/snack|samosa|chaat|street/.test(t)) return "samosa";
+  if (/thali|lunch|dinner|meal/.test(t)) return "thali";
+  return "tiffin";
+}
+
+type Found = { dish_id: string; name: string; price: number; veg_type: string; spice_level: number; rating: number; eta_minutes: number; restaurant: string };
+
+/**
+ * The other dishes Genie's search found, so the user can see the choice he made and pick another.
+ * Picking one asks Genie, so it still goes through the usual preview and yes.
+ */
+function Options({ steps, cart, onPick }: { steps: ToolStep[]; cart: CartOutput | null; onPick: (text: string) => void }) {
+  const search = steps.findLast((s) => s.name === "search_restaurants" && s.ok);
+  if (!search) return null;
+  const inCart = new Set(cart?.items.map((i) => i.dish_id));
+  const seen = new Set<string>();
+  const found: Found[] = (search.data.restaurants as { name: string; dishes: Omit<Found, "restaurant">[] }[])
+    .flatMap((r) => r.dishes.map((d) => ({ ...d, restaurant: r.name })))
+    .filter((d) => !inCart.has(d.dish_id) && !seen.has(`${d.name}|${d.restaurant}`) && seen.add(`${d.name}|${d.restaurant}`))
+    .slice(0, 8);
+  if (!found.length) return null;
+  return (
+    <section className="options" aria-label="Other options Genie found">
+      <h3>Other options Genie found</h3>
+      <ul>
+        {found.map((d) => (
+          <li key={d.dish_id}>
+            <p className="option-name"><span className={`mark mark-${d.veg_type === "veg" ? "veg" : d.veg_type === "egg" ? "egg" : "nonveg"}`} aria-hidden="true" />{d.name}</p>
+            <p className="option-where">{d.restaurant}</p>
+            <p className="option-facts"><b>₹{d.price}</b><span>{d.spice_level >= 4 ? "Spicy" : d.spice_level <= 2 ? "Mild" : "Medium"} {d.spice_level}/5</span><span>★ {d.rating}</span><span>{d.eta_minutes} min</span></p>
+            <button className="secondary" onClick={() => onPick(`I'd like the ${d.name} from ${d.restaurant} instead`)}>Pick this</button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function SendIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 19V5M5 12l7-7 7 7" />
+    </svg>
+  );
+}
+function StopIcon() {
+  return <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor" /></svg>;
+}
+function TickIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 12.5l4.5 4.5L19 7" />
+    </svg>
   );
 }

@@ -103,7 +103,7 @@ describe("lifecycle", () => {
   const order = { placedAt: new Date(0), prepMinutes: 20, etaMinutes: 40 };
   const at = (s: number) => reached(order, new Date(s * 1000), 20).at(-1)!.status;
   it("moves through every status in order", () => {
-    expect([0, 19, 20, 89, 90, 149, 150, 209, 210].map(at)).toEqual([
+    expect([0, 4, 5, 39, 40, 99, 100, 159, 160].map(at)).toEqual([
       "PLACED", "PLACED", "ACCEPTED", "ACCEPTED", "PREPARING", "PREPARING", "OUT_FOR_DELIVERY", "OUT_FOR_DELIVERY", "DELIVERED",
     ]);
   });

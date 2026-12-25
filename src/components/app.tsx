@@ -88,7 +88,7 @@ function Ordering({ account, onAccount, groupOrders }: { account: Account; onAcc
         )}
       </header>
       <Chat name={account.name} cart={cart} news={news} onCart={setCart} onOrder={onPlaced} onStopped={refreshCart} onTurnEnd={refreshHistory}
-        tracker={!phone && trackers.length > 0 && trackers} />
+        tracker={!phone && trackers.length > 0 && trackers} extras={phone && groupOrders && <GroupStart cart={cart} compact />} />
       {phone && sheet && <div className="sheet-backdrop" onClick={() => setSheet(false)} aria-hidden="true" />}
       <aside id="side" className={`side${sheet ? " open" : ""}`} aria-label="Your order" aria-hidden={phone && !sheet ? true : undefined}>
         {phone && (

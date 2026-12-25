@@ -13,11 +13,12 @@ type Message = { role: "user" | "genie" | "news"; text: string; steps: ToolStep[
 
 const blank = (role: Message["role"], text = ""): Message => ({ role, text, steps: [] });
 
-export function Chat({ name, cart, news, onCart, onOrder, onStopped, onTurnEnd, tracker }: {
+export function Chat({ name, cart, news, onCart, onOrder, onStopped, onTurnEnd, tracker, extras }: {
   name: string; cart: CartOutput | null; news: OrderOutput | null; onCart: (c: CartOutput) => void; onOrder: (o: OrderOutput) => void;
   onStopped: () => void;
   onTurnEnd: () => void; // an order may have been placed or cancelled, so the history is reloaded
   tracker?: ReactNode; // the live order, shown under the conversation
+  extras?: ReactNode; // shown next to Voice settings, under the message bar
 }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatId, setChatId] = useState<string | null>(null);
@@ -191,6 +192,7 @@ export function Chat({ name, cart, news, onCart, onOrder, onStopped, onTurnEnd, 
               : <button className="send" disabled={!draft.trim()} aria-label="Send" title="Send"><SendIcon /></button>}
         </div>
       </form>
+      <div className="composer-extras">
       <details className="voice-options">
         <summary>Voice settings</summary>
         <label><input type="checkbox" checked={speakReplies} onChange={(e) => setSpeakReplies(e.target.checked)} /> Read replies aloud</label>
@@ -209,6 +211,8 @@ export function Chat({ name, cart, news, onCart, onOrder, onStopped, onTurnEnd, 
           </label>
         )}
       </details>
+      {extras}
+      </div>
     </main>
   );
 }

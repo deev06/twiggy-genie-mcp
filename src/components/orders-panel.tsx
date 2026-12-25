@@ -14,6 +14,7 @@ export function OrdersPanel({ orders, cart, onCart, onOrder }: {
   orders: OrderOutput[]; cart: CartOutput | null; onCart: (c: CartOutput) => void; onOrder: (o: OrderOutput) => void;
 }) {
   const [again, setAgain] = useState<(ReorderResult & { from: string }) | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const [second, setSecond] = useState<PlaceOutput | null>(null); // asked again above ₹2,000 or the budget
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -80,7 +81,7 @@ export function OrdersPanel({ orders, cart, onCart, onOrder }: {
         <section className="history">
           <h2>Your orders</h2>
           <ul>
-            {orders.map((o) => (
+            {(showAll ? orders : orders.slice(0, 3)).map((o) => (
               <li key={o.order_id} className={o.status === "CANCELLED" ? "cancelled" : undefined}>
                 <div className="history-line"><strong>{o.restaurant}</strong><span>₹{o.total}</span></div>
                 <p>{o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
@@ -95,6 +96,9 @@ export function OrdersPanel({ orders, cart, onCart, onOrder }: {
               </li>
             ))}
           </ul>
+          {orders.length > 3 && (
+            <button className="link more" onClick={() => setShowAll(!showAll)}>{showAll ? "Show fewer" : `Show ${orders.length - 3} more`}</button>
+          )}
         </section>
       )}
     </>

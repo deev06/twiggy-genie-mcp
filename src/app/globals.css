@@ -625,3 +625,24 @@ code { overflow-wrap: anywhere; }
 .shell.phone .sheet-links > * { display: inline-flex; align-items: center; padding: 0; }
 .composer .send, .composer .send.stop { width: 46px; height: 46px; min-height: 0; padding: 0; border-radius: 50%; box-shadow: none; color: #fff; }
 .send.stop:hover:enabled { background: #8c1610; }
+
+/* group orders: a card you cannot miss */
+.side .group-start, .group-start { display: grid; gap: 10px; padding: 18px 20px; border-radius: 20px; background: var(--plate); border: 2px solid var(--leaf);
+  box-shadow: 0 12px 30px #0f4a381a; }
+.group-start-head { display: flex; align-items: center; gap: 12px; }
+.group-start h2 { font-size: 1.3125rem; line-height: 1.15; }
+.group-icon { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--turmeric); color: var(--ink); }
+.group-start > p { font-size: .9375rem; color: var(--ink-soft); }
+.group-start .primary { min-height: 48px; border-radius: 24px; }
+.shell.phone .side .group-start { margin: 0 12px; }
+
+/* under the message bar: voice settings, and on phones the group order link */
+.composer-extras { display: flex; align-items: flex-start; gap: 16px; padding: 0 max(24px, calc((100% - 720px) / 2)) 12px; }
+.composer-extras .voice-options { flex: 1; padding: 0; margin: 0; }
+.group-link { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: var(--leaf); font-weight: 700; font-size: .9375rem; text-decoration: none; white-space: nowrap; }
+.group-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.shell.phone .composer-extras { padding: 0 18px 8px; }
+.shell.phone .composer-extras .voice-options { padding: 0; }
+
+/* past orders after the third fold away */
+.history .more { margin-top: 6px; font-weight: 600; }

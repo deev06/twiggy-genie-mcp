@@ -704,3 +704,4 @@ code { overflow-wrap: anywhere; }
 .shell.phone .topbar { gap: 10px; }
 .shell.phone .sheet-toggle { min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
 .composer-extras { flex-wrap: wrap; }
+.more-orders { margin: 6px 0 0; text-align: center; font-size: .875rem; font-weight: 600; color: var(--leaf); }

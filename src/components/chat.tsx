@@ -59,7 +59,12 @@ export function Chat({ name, cart, news, onCart, onOrder, onStopped, onTurnEnd, 
       if (wish) { sessionStorage.removeItem(FIRST_WISH); send(wish); }
     }, () => {});
   }, []);
-  useEffect(() => { if (news) setMessages((m) => [...m, blank("news", `${STATUS_TEXT[news.status]}: ${news.restaurant}`)]); }, [news]);
+  // The tracker under the chat shows every step; the conversation only notes that an order arrived, once.
+  useEffect(() => {
+    if (news?.status !== "DELIVERED") return;
+    const line = `${STATUS_TEXT[news.status]}: ${news.restaurant}`;
+    setMessages((m) => (m.some((x) => x.role === "news" && x.text === line && m.indexOf(x) >= m.length - 3) ? m : [...m, blank("news", line)]));
+  }, [news]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages, busy]);
   // Editing the bill by hand makes the preview out of date, so its Yes button goes away.
   useEffect(() => { if (previewTotal !== null && cart && cart.total !== previewTotal && !busy) setPreviewTotal(null); }, [cart, previewTotal, busy]);

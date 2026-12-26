@@ -88,7 +88,14 @@ function Ordering({ account, onAccount, groupOrders }: { account: Account; onAcc
         )}
       </header>
       <Chat name={account.name} cart={cart} news={news} onCart={setCart} onOrder={onPlaced} onStopped={refreshCart} onTurnEnd={refreshHistory}
-        tracker={!phone && trackers.length > 0 && trackers} extras={phone && groupOrders && <GroupStart cart={cart} compact />} />
+        tracker={!phone && trackers.length > 0 && (
+          <>
+            {trackers.slice(0, MAX_TRACKERS)}
+            {trackers.length > MAX_TRACKERS && (
+              <p className="more-orders">{trackers.length - MAX_TRACKERS} more {trackers.length - MAX_TRACKERS === 1 ? "order is" : "orders are"} on the way. See Your orders.</p>
+            )}
+          </>
+        )} extras={phone && groupOrders && <GroupStart cart={cart} compact />} />
       {phone && sheet && <div className="sheet-backdrop" onClick={() => setSheet(false)} aria-hidden="true" />}
       <aside id="side" className={`side${sheet ? " open" : ""}`} aria-label="Your order" aria-hidden={phone && !sheet ? true : undefined}>
         {phone && (
@@ -114,6 +121,9 @@ function Ordering({ account, onAccount, groupOrders }: { account: Account; onAcc
     </div>
   );
 }
+
+/** Live trackers shown under the chat at once, newest first; more would push the conversation off screen. */
+const MAX_TRACKERS = 2;
 
 /** True while the screen is phone-sized. */
 function usePhone() {

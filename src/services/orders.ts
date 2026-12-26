@@ -1,7 +1,7 @@
-import { and, desc, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNull } from "drizzle-orm";
 import type { HistoryOutput, OrderOutput, PlaceOutput, PreviewOutput } from "@/contract";
 import { getDb, type Tx } from "@/db";
-import { confirmations, dishes, orderEvents, orderItems, orders, restaurants, type Order } from "@/db/schema";
+import { confirmations, dishes, groupMembers, groups, orderEvents, orderItems, orders, restaurants, type Order } from "@/db/schema";
 import { AppError } from "@/lib/errors";
 import { newId } from "@/lib/ids";
 import { getProfile } from "./auth";
@@ -121,6 +121,8 @@ export async function views(tx: Tx, list: Order[]): Promise<OrderOutput[]> {
   const events = await tx.select().from(orderEvents).where(inArray(orderEvents.orderId, ids)).orderBy(orderEvents.at);
   const names = await tx.select({ id: restaurants.id, name: restaurants.name }).from(restaurants)
     .where(inArray(restaurants.id, list.map((o) => o.restaurantId)));
+  const shared = await tx.select({ orderId: groups.orderId, code: groups.code, people: count(groupMembers.userId) }).from(groups)
+    .innerJoin(groupMembers, eq(groupMembers.groupId, groups.id)).where(inArray(groups.orderId, ids)).groupBy(groups.id);
   return list.map((o) => ({
     order_id: o.id, status: o.status, restaurant_id: o.restaurantId, restaurant: names.find((n) => n.id === o.restaurantId)!.name,
     items: items.filter((i) => i.orderId === o.id).map((i) => ({ dish_id: i.dishId, name: i.name, quantity: i.quantity, price: i.price })),
@@ -128,6 +130,7 @@ export async function views(tx: Tx, list: Order[]): Promise<OrderOutput[]> {
     arrives_at: schedule(o).at(-1)!.at.toISOString(),
     can_cancel: canCancel(o.status),
     timeline: events.filter((e) => e.orderId === o.id).map((e) => ({ status: e.status, at: e.at.toISOString() })),
+    group: ((g) => (g ? { code: g.code, people: g.people } : null))(shared.find((g) => g.orderId === o.id)),
   }));
 }
 

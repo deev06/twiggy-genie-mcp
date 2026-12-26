@@ -113,7 +113,7 @@ describe("group orders", () => {
     expect(placed).toMatchObject({ placed: true, total: 686 });
     expect(placed.order!.items).toEqual([{ dish_id: "D0001", name: "Mysore Masala Dosa", quantity: 2, price: 343 }]);
     expect(placed.order!.delivery_address).toMatch(/Bengaluru$/);
-    expect((await trackOrder(g.host)).order_id).toBe(placed.order!.order_id);
+    expect(await trackOrder(g.host)).toMatchObject({ order_id: placed.order!.order_id, group: { code: g.code, people: 3 } });
     expect((await getGroup(g.veg, g.code)).order?.status).toBe("PLACED"); // members can follow it
     await expect(setGroupItem(g.veg, g.code, "D0005", 1)).rejects.toMatchObject({ code: "GROUP_CLOSED" });
     await expect(placeGroup(g.host, g.code, preview.confirmation_id)).rejects.toMatchObject({ code: "GROUP_CLOSED" });

@@ -84,14 +84,17 @@ export function OrdersPanel({ orders, cart, onCart, onOrder }: {
             {(showAll ? orders : orders.slice(0, 3)).map((o) => (
               <li key={o.order_id} className={o.status === "CANCELLED" ? "cancelled" : undefined}>
                 <div className="history-line"><strong>{o.restaurant}</strong><span>₹{o.total}</span></div>
+                {o.group && <p className="group-tag"><PeopleIcon />Group order, {o.group.people} {o.group.people === 1 ? "person" : "people"}</p>}
                 <p>{o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
                 <div className="history-line">
                   <span className="muted">
                     {when(o.placed_at)}, {o.status === "CANCELLED" ? <strong className="cancel-tag">cancelled, not charged</strong> : STATUS_TEXT[o.status]?.toLowerCase()}
                   </span>
-                  <button className="link" disabled={busy !== null} onClick={() => orderAgain(o)}>
-                    {busy === o.order_id ? "Adding…" : "Order again"}
-                  </button>
+                  {o.group
+                    ? <a className="link" href={`/group/${o.group.code}`}>See who had what</a>
+                    : <button className="link" disabled={busy !== null} onClick={() => orderAgain(o)}>
+                        {busy === o.order_id ? "Adding…" : "Order again"}
+                      </button>}
                 </div>
               </li>
             ))}
@@ -102,5 +105,13 @@ export function OrdersPanel({ orders, cart, onCart, onOrder }: {
         </section>
       )}
     </>
+  );
+}
+
+function PeopleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="9" cy="8" r="3.2" /><path d="M3 19c.6-3.4 3-5 6-5s5.4 1.6 6 5" /><circle cx="17" cy="9" r="2.6" /><path d="M16.5 14.2c2.4.2 4 1.6 4.5 4.3" />
+    </svg>
   );
 }

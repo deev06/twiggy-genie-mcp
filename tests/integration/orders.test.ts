@@ -190,7 +190,7 @@ describe("after ordering", () => {
     const { userId } = await newUser();
     const { order_id } = await placed(userId);
     await age(order_id, 42); // cooking starts at 40 s
-    expect((await trackOrder(userId)).status).toBe("PREPARING");
+    expect(await trackOrder(userId)).toMatchObject({ status: "PREPARING", group: null }); // an order for one person
     await expect(cancelOrder(userId, order_id)).rejects.toEqual(code("CANNOT_CANCEL"));
     const later = await placed(userId);
     await age(later.order_id, 3600);

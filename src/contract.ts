@@ -93,6 +93,8 @@ export const orderOutput = z.object({
   arrives_at: z.string().describe("When the order is expected at the door. The demo kitchen and rider are faster than eta_minutes"),
   can_cancel: z.boolean(),
   timeline: z.array(z.object({ status: z.string(), at: z.string() })),
+  group: z.object({ code: z.string(), people: z.number() }).nullable().default(null)
+    .describe("Set when this was a group order placed from a shared link: its code and how many people ordered"),
 });
 export const placeOutput = z.object({
   placed: z.boolean(),

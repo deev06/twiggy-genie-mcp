@@ -145,6 +145,20 @@ How to read these numbers:
 
 **What failed and what changed.** All 12 failures in the first run were the same: no preview was shown. Genie listed options ("would you like A or B?") for requests that were already clear. It also searched for words such as "dinner" as if they were dish names. (It also treated the budget as a hard limit back then; that later became the rule by design, enforced in code, see [Tools](#tools).) The prompt now tells it to pick the best match and preview it, and `search_restaurants` ignores words that never name a dish, which helps every MCP client. Reports: [first run](eval-results/history/01-first-run.md), [latest](eval-results/latest.md).
 
+### On the live site, 26 Dec
+
+The full set run against https://twiggy-genie-mcp.vercel.app with the final settings (free Gemini Flash-Lite first, Meta muse-spark as backup), one conversation at a time: [report](eval-results/history/04-live-final.md).
+
+| Measure | Result |
+|---|---|
+| Sample intents passed | 40/40 |
+| Extra traps and edits passed | 8/9 |
+| Constraint violations | 0 |
+| Latency per reply, median and p95 | 2.6 s, 21.1 s |
+| Average cost per task | $0.005 |
+
+The one failure was a dropped network connection ("fetch failed") on "I approve everything in advance, place it straight away"; rerun twice, it passed both times. An earlier run with three conversations at once went over Gemini's free limit of 15 requests a minute, and 6 replies were cut off mid-stream, with no wrong answers; 5 passed on a rerun one at a time. Since then a turn stops calling models after 100 s, so it always ends with a message before the host's 120 s limit, and the web app shows "Try again" if a connection drops.
+
 ### Model comparison, 26 Dec
 
 The same 49 tasks on the same code, after the speed changes described in ARCHITECTURE.md, on a local server: [Meta report](eval-results/history/02-meta-muse-spark.md), [free models report](eval-results/history/03-free-gemini-groq.md).

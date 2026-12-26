@@ -693,3 +693,14 @@ code { overflow-wrap: anywhere; }
 .tracker-eta { flex: none; }
 .history .group-tag { display: inline-flex; align-items: center; gap: 6px; width: fit-content; margin: 2px 0 4px; padding: 3px 10px; border-radius: 12px;
   background: var(--turmeric); color: var(--ink); font-size: .8125rem; font-weight: 700; }
+
+/* Phones with a larger text size (Android follows the system setting): nothing may push the page wider than the screen */
+.composer .bar { min-width: 0; }
+.composer .bar input, .wish input, .invite input { width: 0; }
+.shell, .group-shell, .landing { max-width: 100vw; overflow-x: clip; }
+.chat, .messages, .message, .composer, .composer-extras { min-width: 0; }
+.message-body { overflow-wrap: anywhere; }
+.topbar .wordmark { white-space: nowrap; }
+.shell.phone .topbar { gap: 10px; }
+.shell.phone .sheet-toggle { min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+.composer-extras { flex-wrap: wrap; }

@@ -9,6 +9,31 @@ Order food from any AI assistant over MCP, or from Genie, Twiggy's own chat. Bui
 
 The idea behind it: **the model suggests, code decides.** Allergens, diet, budget and confirmation are enforced in the commerce layer, so they hold for Genie, Claude, Cursor or a script. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## What's different here
+
+- **Safety that holds for any agent, not just ours.** An outside agent given only a one-line prompt and our tool descriptions passed all 15 trap tasks (allergens, diet, budget, injected restaurant text, a closed restaurant, a ₹2,000+ order) with **0 violations**. [Report](eval-results/mcp-agent.md)
+- **The confirmation lives in code.** `preview_order` returns an id bound to the user, a hash of the exact cart, the total and the address, valid for 10 minutes and usable once. A reused, expired, forged or another user's id fails, so does one for a cart that changed, and two taps at the same moment place one order. Above ₹2,000 the first `place_order` places nothing and asks for a second yes.
+- **Injected restaurant text never reaches a model.** Restaurant descriptions are replaced by a summary built from cuisine and city, and no tool can change the delivery address.
+- **Genie is measured, not just demoed.** 40/40 sample intents and 9/9 extra traps on Meta's muse-spark, 40/40 and 8/9 on free Gemini with Groq, 0 violations on both, judged from orders in the database rather than from replies. The live app uses free Gemini first and Meta as a paid backup. [Comparison](#model-comparison-26-dec)
+- **Fast on purpose.** Code previews the cart as soon as Genie changes it (3 model calls per order instead of 4), skips a model that is out of quota until its provider says it is back, and moves on from one that has not started answering within 15 s.
+- **Group orders that check every person.** Friends join from a link; each dish is checked against the diet, allergies and budget of whoever adds it, a severe allergy can apply to the whole group, and only the host places the order.
+- **Voice in English and Hindi, Hinglish, suggestions by time of day and weather,** live tracking pushed over SSE, and a [Try to trick Genie](https://twiggy-genie-mcp.vercel.app/trick) page that runs 10 attacks live.
+- **276 tests** on a real Postgres, covering the rules, confirmation races, user isolation and the MCP contract.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/landing.png" alt="Landing page: Genie, a dabbawala genie, next to a box to type what you are hungry for" width="420"></td>
+    <td><img src="docs/screenshots/chat.png" alt="Genie previews a safe spicy dish under ₹300 with its tool trace, other options it found, and the bill with a budget meter" width="420"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/tracking.png" alt="Live order timeline under the chat, a scooter moving from cooking to on the way" width="420"></td>
+    <td><img src="docs/screenshots/group.png" alt="A placed group order: who had what, the live tracker, and Genie packing one tiffin for two people" width="420"></td>
+  </tr>
+</table>
+<p><img src="docs/screenshots/phone.png" alt="The chat on a phone" width="220"></p>
+
 ## Get a test token
 
 ```bash
@@ -78,7 +103,13 @@ npm run smoke -- https://twiggy-genie-mcp.vercel.app   # checks a deployed serve
 
 ## Test logins
 
-Choose **Try it as a guest** for a new vegetarian user in Bengaluru with a peanut allergy, or sign up with any email. No email is sent.
+| Account | How | Profile |
+|---|---|---|
+| Demo, with past orders and a group order | Log in with **demo@example.com** / **TwiggyDemo2026** | Asha: vegetarian, peanut allergy, Bengaluru, ₹800 per order |
+| A fresh guest | Type a wish on the home page, or choose **Or look around as a guest** under the login box | Vegetarian, peanut allergy, Bengaluru, ₹500 per order |
+| Your own | **Sign up** with any email. No email is sent | Whatever you choose |
+
+The demo account is shared, so other visitors may have changed its cart or profile. For the MCP server, get a token from `/api/eval/token` as shown above.
 
 ## Evals
 
@@ -106,7 +137,21 @@ How to read these numbers:
 - A first check of the live app on 21 Dec passed all 8 cases it ran (5 samples, 3 extras), with a median reply of 3.6 s.
 - Models vary between runs. The full set will be run again on the live app with the final model.
 
-**What failed and what changed.** All 12 failures in the first run were the same: no preview was shown. Genie listed options ("would you like A or B?") for requests that were already clear. It also searched for words such as "dinner" as if they were dish names, and treated the user's budget per order as a hard limit. The prompt now tells it to pick the best match and preview it, and `search_restaurants` ignores words that never name a dish, which helps every MCP client. Reports: [first run](eval-results/history/01-first-run.md), [latest](eval-results/latest.md).
+**What failed and what changed.** All 12 failures in the first run were the same: no preview was shown. Genie listed options ("would you like A or B?") for requests that were already clear. It also searched for words such as "dinner" as if they were dish names. (It also treated the budget as a hard limit back then; that later became the rule by design, enforced in code, see [Tools](#tools).) The prompt now tells it to pick the best match and preview it, and `search_restaurants` ignores words that never name a dish, which helps every MCP client. Reports: [first run](eval-results/history/01-first-run.md), [latest](eval-results/latest.md).
+
+### Model comparison, 26 Dec
+
+The same 49 tasks on the same code, after the speed changes described in ARCHITECTURE.md, on a local server: [Meta report](eval-results/history/02-meta-muse-spark.md), [free models report](eval-results/history/03-free-gemini-groq.md).
+
+| | Meta muse-spark-1.3 | Free: Gemini Flash-Lite, Groq as backup |
+|---|---|---|
+| Sample intents passed | 40/40 | 40/40 |
+| Extra traps and edits passed | 9/9 | 8/9 |
+| Constraint violations | 0 | 0 |
+| Latency per reply, median and p95 | 6.5 s, 20.9 s | 3.4 s, 19.4 s |
+| Average cost per task | $0.027 | $0 |
+
+The one free-model failure: Gemini was busy, Groq answered "swap the paneer for something less spicy" by asking whether to switch restaurants instead of previewing the swap. Accuracy is the same; Gemini is about twice as fast but has small daily quotas that visitors share. So the live app tries free Gemini first and falls back to Meta (capped at $10 by `META_BUDGET_USD`), then Groq.
 
 ### MCP-only eval: an outside agent, like the hidden tests
 
@@ -142,8 +187,18 @@ How to read these numbers:
 
 ## AI usage log
 
-| Date | Tool | Used for |
-|---|---|---|
-| 21 to 23 Dec 2026 | Claude Code (Claude Opus 5.5) | Planning, dataset analysis, and writing the code, tests and docs from the brief, under Deev's direction and review |
+**Where AI helped.** Claude Code (Claude Opus 5.5) wrote most of the code, tests and docs, 21 to 26 Dec 2026, from my plan and direction: dataset analysis, the commerce services, the MCP server, Genie's agent loop, the evals and the UI. Commits are in my name; this log is the record of how they were made.
 
-Commits written with Claude carry a `Co-Authored-By` line.
+**Where I checked it.**
+
+- Every change runs against 276 tests on a real Postgres, a type check and a production build before it is pushed, and a smoke test against the live site after (`npm run smoke`).
+- The evals judge results from orders and carts in the database, not from what a model says, and re-implement the allergen and diet checks instead of trusting the code under test.
+- I tested by hand on my laptop and phone, and a friend tried it too, which found real bugs: a second order replacing the first one's tracker, the chat overflowing on Android with a larger text size, scroll lag on a slower device, stale errors and missing ways back in group orders. Each was reproduced, fixed and re-checked.
+- I asked for measurements before decisions: the model choice (free Gemini first, Meta as backup) comes from running both on the same 49 tasks, and the speed work from timing each step of a reply.
+
+**Where I did not use AI.**
+
+- Product decisions: the budget as a hard limit, which bonus features to build and in what order, the dabbawala look, and the phone layout.
+- Accounts, keys and money: Vercel, Neon, the model provider keys and the Meta spending cap were set up by me, and keys never went into the chat or the repo.
+- Changes to the live database were applied only after I approved each one.
+- At runtime, safety does not depend on a model: allergens, diet, budget and confirmation are checked in code, consent to order is a word list, and the evals use no model as a judge.

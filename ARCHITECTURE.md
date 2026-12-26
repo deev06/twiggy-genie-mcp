@@ -72,6 +72,8 @@ The user id always comes from the token, never from a tool argument, and every q
 - **Stateless MCP.** Any instance can answer any request. The cost is no server-initiated messages, which these tools do not need.
 - **Genie uses MCP in memory.** Same server code, schemas and errors as outside clients, without a network hop.
 - **Our own agent loop** instead of the SDK's automatic one. It lets code decide per step which tools exist, override arguments, and change provider mid-turn without repeating tool calls.
+- **Code previews after every cart change.** The model would call `preview_order` next anyway, so Genie runs it at once and hands the result back with the cart. One model call fewer per order (about a second), with the same tool and checks. Outside MCP clients still call it themselves.
+- **Free models first, paid as backup.** Gemini's free tier is about twice as fast as Meta's muse-spark with the same eval accuracy, but has small daily quotas. A model that is out of quota is skipped until its provider's stated retry time, one that has not started answering in 15 s is dropped, and Meta (capped by `META_BUDGET_USD`) takes over.
 - **Consent is a word list, not a model.** It can miss an unusual yes, and then Genie asks again. That is the safe direction to be wrong in.
 - **Search filters in code, not SQL.** A city has about 500 dishes, so one query plus the shared `checkDish` is fast and keeps the rules in one place. With far more data, the plain filters should move to SQL.
 - **The budget is a hard limit; `max_total` only lowers it.** A stated limit can be changed within the budget, allergens can never be relaxed, and only the user can raise the budget, in their profile. Strict on purpose: an agent cannot talk its way past it with a second yes.

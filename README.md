@@ -193,31 +193,8 @@ The one free-model failure: Gemini was busy, Groq answered "swap the paneer for 
 
 ## AI usage log
 
-| Date | Tool | Used for |
-|---|---|---|
-| 21 Dec 2026 | Claude Code (Claude Opus 5.5) | Planning, dataset analysis (injections, closed restaurants, impossible intents), schema and seed, commerce API, MCP server, Genie's agent loop, tests and the first eval run |
-| 22 to 23 Dec 2026 | Claude Code (Claude Opus 5.5) | The Try to trick Genie page, weather and time-of-day suggestions, voice ordering, order history with Order again, fixes from eval failures |
-| 24 Dec 2026 | Claude Code (Claude Opus 5.5) | Meta model support with a spending cap, group orders, the hard budget limit |
-| 25 Dec 2026 | Claude Code (Claude Opus 5.5) | The MCP-only eval, guest names in group orders, the UI redesign |
-| 26 Dec 2026 | Claude Code (Claude Opus 5.5) | Faster replies, the model comparison, phone and group order fixes, docs |
+| Tool | Helped with |
+|---|---|
+| Claude Code (Claude Opus 5.5) | Analysing the dataset, scaffolding, writing code and tests, debugging, the eval runner and docs |
 
-### What I found, decided and asked for
-
-- **Product decisions:** the stack and hosting (Next.js on Vercel, Neon), free Gemini and Groq first with Meta's credits later and an app-enforced spending cap so nothing is charged to me, the budget as a hard limit per order, which bonus features to build and in what order, and free Gemini first with Meta as backup after comparing both.
-- **An eval that copies the hidden tests:** I asked for an outside agent with no access to Genie's prompt to run trap tasks against `/mcp`, so the safety claims rest on the server, not on our own agent.
-- **Bugs I found by using it:** a second order replaced the first order's tracker and left it stuck at "accepted"; the chat ran off the screen on my Android phone with a larger text size; a friend saw scroll lag on a slower device; in group orders a guest's error stayed after the order was placed, there was no way back to ordering alone, and an over-budget dish was a dead end; group orders looked like normal orders in the history; replies had become slow.
-- **Changes I asked for:** names for guests in group orders; the design direction (Genie as a Mumbai dabbawala, a food doodle wallpaper, a receipt-printer bill, a delivery timeline with a scooter under the chat, Genie's cap, face and tail fixed from a reference); a budget meter and the other dishes Genie found shown in the chat; a delivery that takes about a minute; a chat-only phone layout with one button for orders and a single message bar; group orders easier to find; past orders folded after three; the dabbawala reference worded so it fits every city.
-
-### Where I checked it
-
-- Every change runs against 276 tests on a real Postgres, a type check and a production build before it is pushed, and a smoke test against the live site after (`npm run smoke`).
-- The evals judge results from orders and carts in the database, not from what a model says, and re-implement the allergen and diet checks instead of trusting the code under test.
-- Each bug above was reproduced before it was fixed and re-checked on the live site after.
-- I asked for measurements before decisions: the model choice comes from running both setups on the same 49 tasks, and the speed work from timing each step of a reply.
-
-### Where I did not use AI
-
-- Accounts, keys and money: Vercel, Neon, the model provider keys and the Meta spending cap were set up by me, and keys never went into the chat or the repo.
-- Changes to the live database were applied only after I approved each one.
-- Testing by hand on my laptop and phone.
-- At runtime, safety does not depend on a model: allergens, diet, budget and confirmation are checked in code, consent to order is a word list, and the evals use no model as a judge.
+How I checked it: every change runs against the test suite, a type check and a build before it is pushed, and a smoke test on the live site after. The evals judge orders in the database, not model replies. I tested by hand on desktop and phone, and decided the product and safety rules myself.

@@ -183,7 +183,7 @@ The one free-model failure: Gemini was busy, Groq answered "swap the paneer for 
 |---|---|---|
 | M1 | Auth and profile | Done |
 | M2 | Commerce API and order simulator | Done |
-| M3 | MCP server | Done, checked with MCP Inspector and Claude Desktop |
+| M3 | MCP server | Done, checked with Claude Desktop and the live smoke test |
 | M4 | Genie agent | Done |
 | M5 | Guardrails in code | Done |
 | M6 | Evals | Done: 49 tasks; on the live site 40/40 and 8/9, 0 violations. Plus an MCP-only eval with an outside agent, 15/15 |

@@ -14,11 +14,11 @@ The idea behind it: **the model suggests, code decides.** Allergens, diet, budge
 - **Safety that holds for any agent, not just ours.** An outside agent given only a one-line prompt and our tool descriptions passed all 15 trap tasks (allergens, diet, budget, injected restaurant text, a closed restaurant, a ₹2,000+ order) with **0 violations**. [Report](eval-results/mcp-agent.md)
 - **The confirmation lives in code.** `preview_order` returns an id bound to the user, a hash of the exact cart, the total and the address, valid for 10 minutes and usable once. A reused, expired, forged or another user's id fails, so does one for a cart that changed, and two taps at the same moment place one order. Above ₹2,000 the first `place_order` places nothing and asks for a second yes.
 - **Injected restaurant text never reaches a model.** Restaurant descriptions are replaced by a summary built from cuisine and city, and no tool can change the delivery address.
-- **Genie is measured, not just demoed.** 40/40 sample intents and 9/9 extra traps on Meta's muse-spark, 40/40 and 8/9 on free Gemini with Groq, 0 violations on both, judged from orders in the database rather than from replies. The live app uses free Gemini first and Meta as a paid backup. [Comparison](#model-comparison-26-dec)
+- **Genie is measured, not just demoed.** 40/40 sample intents and 9/9 extra traps on Meta's muse-spark, 40/40 and 8/9 on free Gemini with Groq, 0 violations on both, judged from orders in the database rather than from replies. On the live site with the final settings: 40/40 and 8/9, 0 violations. The live app uses free Gemini first and Meta as a paid backup. [Comparison](#model-comparison-26-dec)
 - **Fast on purpose.** Code previews the cart as soon as Genie changes it (3 model calls per order instead of 4), skips a model that is out of quota until its provider says it is back, and moves on from one that has not started answering within 15 s.
 - **Group orders that check every person.** Friends join from a link; each dish is checked against the diet, allergies and budget of whoever adds it, a severe allergy can apply to the whole group, and only the host places the order.
 - **Voice in English and Hindi, Hinglish, suggestions by time of day and weather,** live tracking pushed over SSE, and a [Try to trick Genie](https://twiggy-genie-mcp.vercel.app/trick) page that runs 10 attacks live.
-- **276 tests** on a real Postgres, covering the rules, confirmation races, user isolation and the MCP contract.
+- **277 tests** on a real Postgres, covering the rules, confirmation races, user isolation and the MCP contract.
 
 ## Screenshots
 
@@ -186,7 +186,7 @@ The one free-model failure: Gemini was busy, Groq answered "swap the paneer for 
 | M3 | MCP server | Done, checked with MCP Inspector and Claude Desktop |
 | M4 | Genie agent | Done |
 | M5 | Guardrails in code | Done |
-| M6 | Evals | Done; to be repeated on the live app with the final model |
+| M6 | Evals | Done: 49 tasks; on the live site 40/40 and 8/9, 0 violations. Plus an MCP-only eval with an outside agent, 15/15 |
 | G1 | Streaming and tool trace | Done |
 | G2 | Order memory | Done: Genie knows "my usual" (`list_past_orders`), and the app lists past orders with an **Order again** button that re-checks every dish and asks for a yes |
 | G3 | Live tracking in the chat | Done (SSE) |
@@ -204,6 +204,7 @@ The one free-model failure: Gemini was busy, Groq answered "swap the paneer for 
 - Allergens the dataset does not track, such as sesame, block every dish, because safety cannot be confirmed.
 - `is_open` decides whether a restaurant takes orders, as the dataset README says. Set `ENFORCE_OPEN_HOURS=true` to also apply `open_hours`.
 - Payment is not simulated, and there are no delivery fees or taxes.
+- Genie runs on free Gemini models first, which allow 15 requests a minute shared by every visitor. When they are busy, Meta answers instead and replies take a few seconds longer.
 
 ## AI usage log
 

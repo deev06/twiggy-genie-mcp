@@ -9,3 +9,11 @@ next-env.d.ts
 .DS_Store
 eval-results/raw/
 *.env
+
+# local only
+AGENTS.md
+CLAUDE.md
+docs/WALKTHROUGH.md
+*.png
+!docs/screenshots/*.png
+!public/**/*.png

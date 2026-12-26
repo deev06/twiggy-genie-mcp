@@ -29,12 +29,29 @@ export function AuthScreen({ onDone, invite = false }: { onDone: (a: Account) =>
   const [wish, setWish] = useState("");
   const root = useRef<HTMLDivElement>(null);
 
-  // Genie's eyes and the floating food follow the pointer.
+  // Genie's eyes and the floating food follow the pointer, and the hero stops moving once it is scrolled away.
   useEffect(() => {
-    const el = root.current;
-    if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const landing = root.current;
+    const el = landing?.querySelector<HTMLElement>(".hero");
+    if (!landing || !el) return;
+    let visible = true;
+    const seen = new IntersectionObserver(([entry]) => {
+      visible = entry!.isIntersecting;
+      landing.classList.toggle("hero-off", !visible);
+    });
+    seen.observe(el);
+    // the how-it-works steps play once, when they first come into view
+    const journey = landing.querySelector<HTMLElement>(".journey");
+    const reveal = new IntersectionObserver(([entry]) => {
+      if (!entry!.isIntersecting) return;
+      journey!.classList.replace("waiting", "shown");
+      reveal.disconnect();
+    }, { threshold: 0.25 });
+    if (journey) { journey.classList.add("waiting"); reveal.observe(journey); }
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || !matchMedia("(pointer: fine)").matches) return () => { seen.disconnect(); reveal.disconnect(); };
     let frame = 0;
     const move = (e: PointerEvent) => {
+      if (!visible) return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         el.style.setProperty("--look-x", ((e.clientX / innerWidth) * 2 - 1).toFixed(3));
@@ -42,7 +59,7 @@ export function AuthScreen({ onDone, invite = false }: { onDone: (a: Account) =>
       });
     };
     addEventListener("pointermove", move);
-    return () => { removeEventListener("pointermove", move); cancelAnimationFrame(frame); };
+    return () => { seen.disconnect(); reveal.disconnect(); removeEventListener("pointermove", move); cancelAnimationFrame(frame); };
   }, []);
 
   async function run(path: string, body?: unknown) {

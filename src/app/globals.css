@@ -267,7 +267,9 @@ code { overflow-wrap: anywhere; }
 .as-guest { margin-top: 18px; font-size: .9375rem; color: #ffffffa6; }
 .landing .hero .error { color: #ffb4ab; margin-top: 12px; }
 .hero-art { position: relative; z-index: 1; display: grid; place-items: center; }
-.genie-dabba { width: min(100%, 520px); height: auto; overflow: visible; filter: drop-shadow(0 30px 40px #06241a59); }
+.genie-dabba { width: min(100%, 520px); height: auto; overflow: visible; }
+.hero-art::after { content: ""; position: absolute; z-index: -1; left: 50%; bottom: 4%; width: 46%; height: 26px; margin-left: -23%; border-radius: 50%;
+  background: radial-gradient(closest-side, #06241a8c, #06241a00); }
 .genie-dabba .look, .genie-avatar .look { transform: translate(calc(var(--look-x, 0) * 6px), calc(var(--look-y, 0) * 5px)); transition: transform .12s ease-out; }
 .floaters { position: absolute; inset: 0; pointer-events: none; }
 .floater { position: absolute; color: #ffffff2e; translate: calc(var(--look-x) * var(--depth) * -1px) calc(var(--look-y) * var(--depth) * -1px); rotate: var(--turn); transition: translate .5s cubic-bezier(.2, .8, .2, 1); }
@@ -371,13 +373,13 @@ code { overflow-wrap: anywhere; }
 .bill li { transform-origin: top center; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .gd-float { animation: gd-float 4.5s ease-in-out infinite; }
-  .gd-shadow { animation: gd-shadow 4.5s ease-in-out infinite; transform-origin: 220px 500px; }
+  .hero-art .genie-dabba { animation: gd-float 4.5s ease-in-out infinite; }
+  .hero-art::after { animation: gd-shadow 4.5s ease-in-out infinite; }
   @keyframes gd-float { 50% { transform: translateY(-14px); } }
-  @keyframes gd-shadow { 50% { transform: scaleX(.85); opacity: .12; } }
-  .gd-swirl { transform-box: fill-box; transform-origin: 50% 0; animation: gd-swirl 2.4s ease-in-out infinite; }
-  @keyframes gd-swirl { 50% { transform: skewX(-6deg); } }
-  .gd-wave { animation: wave 3s ease-in-out infinite; transform-origin: 120px 228px; }
+  @keyframes gd-shadow { 50% { transform: scaleX(.85); opacity: .6; } }
+  .gd-wave { animation: wave 6s ease-in-out infinite; transform-origin: 120px 228px; }
+  /* nothing on the hero moves once it is scrolled out of view */
+  .landing.hero-off .hero *, .landing.hero-off .hero::after, .landing.hero-off .hero-art::after { animation-play-state: paused !important; }
   @keyframes wave { 0%, 55%, 100% { transform: rotate(0); } 65% { transform: rotate(-16deg); } 75% { transform: rotate(8deg); } 85% { transform: rotate(-12deg); } }
   .gd-lid { transition: transform .6s cubic-bezier(.3, 1.6, .5, 1); }
   .gd-steam path { stroke-dasharray: 40; stroke-dashoffset: 40; }
@@ -387,10 +389,6 @@ code { overflow-wrap: anywhere; }
   .open .gd-steam path:nth-child(2), .street.cooking .kitchen-steam path:nth-child(2) { animation-delay: .4s; }
   .open .gd-steam path:nth-child(3) { animation-delay: .8s; }
   @keyframes steam { 0% { stroke-dashoffset: 40; opacity: 0; } 40% { opacity: 1; } 100% { stroke-dashoffset: -40; opacity: 0; } }
-  .gd-sparkles path { animation: twinkle 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-  .gd-sparkles path:nth-child(2) { animation-delay: .8s; }
-  .gd-sparkles path:nth-child(3) { animation-delay: 1.6s; }
-  @keyframes twinkle { 50% { transform: scale(.4) rotate(45deg); opacity: .4; } }
   .floater .doodle { animation: bob 6s ease-in-out infinite; }
   .floater:nth-child(2n) .doodle { animation-duration: 7.5s; animation-delay: -2s; }
   .floater:nth-child(3n) .doodle { animation-duration: 5s; animation-delay: -1s; }
@@ -405,12 +403,13 @@ code { overflow-wrap: anywhere; }
   .marquee-track { animation: marquee 36s linear infinite; }
   .marquee:hover .marquee-track { animation-play-state: paused; }
   @keyframes marquee { to { transform: translateX(-50%); } }
-  @supports (animation-timeline: view()) {
-    .step { animation: rise linear both; animation-timeline: view(); animation-range: entry 5% cover 30%; }
-    .step:nth-child(2) { animation-range: entry 15% cover 38%; }
-    .step:nth-child(3) { animation-range: entry 25% cover 46%; }
-    .mini-stamp { animation: stamp linear both; animation-timeline: view(); animation-range: entry 60% cover 55%; }
-  }
+  /* the steps play once as they come into view, instead of being redrawn with every scroll */
+  .journey.waiting .step { opacity: 0; }
+  .journey.shown .step { animation: rise .7s cubic-bezier(.2, .8, .2, 1) both; }
+  .journey.shown .step:nth-child(2) { animation-delay: .15s; }
+  .journey.shown .step:nth-child(3) { animation-delay: .3s; }
+  .journey.waiting .mini-stamp { opacity: 0; }
+  .journey.shown .mini-stamp { animation: stamp .5s 1s cubic-bezier(.3, 1.5, .5, 1) both; }
   .genie-peek .peek-head { animation: peek 4s ease-in-out infinite; }
   @keyframes peek { 0%, 100% { transform: translateY(4px); } 50% { transform: translateY(-3px) rotate(-3deg); } }
 

@@ -33,11 +33,15 @@ type StoredTurn = { role: "user" | "assistant" | "tool"; content: unknown; meta:
 
 const MAX_STEPS = 10;
 const STEP_TIMEOUT_MS = 40_000;
+const FIRST_CHUNK_MS = Number(process.env.GENIE_FIRST_CHUNK_MS) || 15_000; // a model that has not started by then is stuck: try the next
 const FULL_TURNS = 3; // older turns keep their text but drop tool data, to save tokens
 const MAX_TURNS = 15;
 const COOL_DOWN_MS = 30_000;
+const MAX_COOL_DOWN_MS = 24 * 60 * 60_000;
 const CART_CHANGES = new Set(["add_to_cart", "update_cart_item", "clear_cart"]);
 const coolingDown = new Map<string, number>();
+/** Stream parts that show the model is actually answering (the start markers come before it says anything). */
+const ANSWERING = new Set(["text-delta", "reasoning-start", "reasoning-delta", "tool-input-start", "tool-call", "finish-step", "error"]);
 
 async function openChat(userId: string, chatId?: string) {
   if (chatId) {
@@ -93,8 +97,13 @@ async function runStep(
   const affordable = (await Promise.all(providers.map(async (p) => ((await withinBudget(p)) ? p : null)))).filter((p) => p !== null);
   const ready = affordable.filter((p) => (coolingDown.get(label(p)) ?? 0) < Date.now());
   let lastError: unknown;
-  for (const provider of ready.length ? ready : affordable) {
+  const order = ready.length ? ready : affordable;
+  for (const [i, provider] of order.entries()) {
     let text = "";
+    const last = i === order.length - 1;
+    const stalled = new AbortController();
+    // The last model has nothing to fall back on, so it gets the full step time.
+    const watchdog = last ? undefined : setTimeout(() => stalled.abort(new Error("Model did not start answering")), FIRST_CHUNK_MS);
     try {
       const result = streamText({
         model: provider.model, instructions: request.system, messages: request.messages, temperature: 0.2,
@@ -102,12 +111,14 @@ async function runStep(
         // Some providers (Meta) refuse a forced tool. Offering only that tool has the same effect.
         tools: request.forceTool && !provider.forcesTools ? pick(request.tools, request.forceTool) : request.tools,
         toolChoice: request.forceTool && provider.forcesTools ? { type: "tool", toolName: request.forceTool } : "auto",
-        maxRetries: 1, maxOutputTokens: 2000,
-        abortSignal: AbortSignal.any([AbortSignal.timeout(STEP_TIMEOUT_MS), ...(signal ? [signal] : [])]),
+        // With another model to fall back on, moving on at once is faster than waiting to retry this one.
+        maxRetries: last ? 1 : 0, maxOutputTokens: 2000,
+        abortSignal: AbortSignal.any([AbortSignal.timeout(STEP_TIMEOUT_MS), stalled.signal, ...(signal ? [signal] : [])]),
         onError: () => {}, // errors are thrown from the stream below
       });
       const calls: Step["calls"] = [];
       for await (const part of result.stream) {
+        if (ANSWERING.has(part.type)) clearTimeout(watchdog);
         if (part.type === "text-delta") { text += part.text; emit({ type: "text", delta: part.text }); }
         else if (part.type === "tool-call") calls.push({ id: part.toolCallId, name: part.toolName, input: (part.input ?? {}) as Record<string, unknown> });
         else if (part.type === "error") throw part.error;
@@ -129,12 +140,27 @@ async function runStep(
       await recordSpend(provider, costOf(provider, (JSON.stringify(request.messages).length + request.system.length) / 4, 0)).catch(() => {});
       if (signal?.aborted) throw e;
       lastError = e;
-      coolingDown.set(label(provider), Date.now() + COOL_DOWN_MS);
+      coolingDown.set(label(provider), Date.now() + coolDownFor(e));
       console.error(`model ${label(provider)} failed:`, e instanceof Error ? e.message : e);
       if (text) emit({ type: "discard_text" });
+    } finally {
+      clearTimeout(watchdog);
     }
   }
   throw new Error("Every model provider failed", { cause: lastError });
+}
+
+/**
+ * How long to leave a failed model alone. A provider that is out of quota says when it will be back
+ * ("Please retry in 2h52m55s", or a Retry-After header). Trying it again before then only adds seconds to every reply.
+ */
+export function coolDownFor(error: unknown): number {
+  const e = error as { message?: string; responseHeaders?: Record<string, string>; lastError?: unknown };
+  const inner = e?.lastError ? coolDownFor(e.lastError) : 0;
+  const header = Number(e?.responseHeaders?.["retry-after"]);
+  const m = /retry in (?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?/i.exec(e?.message ?? "");
+  const said = m && (m[1] || m[2] || m[3]) ? ((Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) * 60 + Number(m[3] ?? 0)) * 1000 : 0;
+  return Math.min(MAX_COOL_DOWN_MS, Math.max(COOL_DOWN_MS, inner, Number.isFinite(header) ? header * 1000 : 0, said));
 }
 
 /** Runs one user turn and reports progress through `emit`. */
@@ -188,7 +214,8 @@ export async function runTurn(o: {
       produced.push(...result.messages);
       if (!result.calls.length) break;
 
-      const outputs = [];
+      const outputs: { type: "tool-result"; toolCallId: string; toolName: string; output: { type: "json"; value: any } }[] = [];
+      let changedCart: (typeof outputs)[number] | null = null;
       for (const call of result.calls) { // in order: later calls often depend on earlier ones
         if (o.signal?.aborted) throw new Error("Stopped by the user");
         const guarded = guardArgs(call.name, call.input, limits, approved);
@@ -221,6 +248,26 @@ export async function runTurn(o: {
           type: "tool-result" as const, toolCallId: call.id, toolName: call.name,
           output: { type: "json" as const, value: res.ok ? res.data : { error: res.data } },
         });
+        if (res.ok && CART_CHANGES.has(call.name)) changedCart = outputs.at(-1)!;
+        if (call.name === "preview_order") changedCart = null; // the model previewed itself
+      }
+      // Every cart change is followed by a preview, so code runs it straight away instead of waiting a model call for it.
+      // It is the same preview_order the model would call, through the same MCP tool and checks.
+      if (changedCart && (changedCart.output.value as CartOutput).items?.length) {
+        const id = `auto-preview-${step}`;
+        o.emit({ type: "tool_call", id, name: "preview_order", args: {} });
+        const t0 = Date.now();
+        const res = await tools.call("preview_order", {});
+        usage.tool_calls++;
+        o.emit({ type: "tool_result", id, name: "preview_order", ok: res.ok, data: res.data, ms: Date.now() - t0 });
+        if (res.ok) {
+          previewShown = res.data as PreviewOutput;
+          pending = { confirmation_id: res.data.confirmation_id, expires_at: res.data.expires_at, total: res.data.total, second: false };
+          o.emit({ type: "preview", preview: res.data });
+          changedCart.output.value = { ...changedCart.output.value, preview: res.data };
+        } else {
+          changedCart.output.value = { ...changedCart.output.value, preview_error: res.data };
+        }
       }
       produced.push({ role: "tool", content: outputs });
     }

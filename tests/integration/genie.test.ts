@@ -46,6 +46,54 @@ async function turn(userId: string, text: string, script: Say[], chatId?: string
 const orderCount = async (userId: string) => (await listPastOrders(userId)).orders.length;
 const PREVIEW: Say[] = [{ calls: [["add_to_cart", { dish_id: "D0001" }], ["preview_order", {}]] }, { text: "Mysore Masala Dosa, ₹343. Shall I order?" }];
 
+describe("speed", () => {
+  it("previews straight after a cart change, saving the model a call, and a yes still places it", async () => {
+    const { userId } = await newUser();
+    const first = await turn(userId, "a dosa please", [{ calls: [["add_to_cart", { dish_id: "D0001" }]] }, { text: "Mysore Masala Dosa, ₹343. Shall I order?" }]);
+    expect(first.model.doStreamCalls).toHaveLength(2); // add, then the reply: no separate preview call
+    expect(first.of("preview")[0]!.preview).toMatchObject({ total: 343 });
+    expect(first.of("tool_call").map((c) => c.name)).toEqual(["add_to_cart", "preview_order"]);
+    const sent = JSON.stringify(first.model.doStreamCalls[1]!.prompt);
+    expect(sent).toContain('"preview"'); // the model sees the preview with the cart
+    expect(await orderCount(userId)).toBe(0); // a preview is not an order
+    const second = await turn(userId, "yes", [{ calls: [["place_order", {}]] }, { text: "Done!" }], first.chatId);
+    expect(second.of("order")[0]!.order).toMatchObject({ status: "PLACED", total: 343 });
+  });
+  it("does not preview twice when the model asks for one itself, or when the cart is empty", async () => {
+    const { userId } = await newUser();
+    const both = await turn(userId, "a dosa please", PREVIEW);
+    expect(both.of("tool_call").map((c) => c.name)).toEqual(["add_to_cart", "preview_order"]);
+    const emptied = await turn(userId, "remove it", [{ calls: [["update_cart_item", { dish_id: "D0001", quantity: 0 }]] }, { text: "Removed." }], both.chatId);
+    expect(emptied.of("tool_call").map((c) => c.name)).toEqual(["update_cart_item"]);
+    expect(emptied.of("preview")).toEqual([]);
+  });
+  it("moves on from a model that never starts answering, without waiting for the full step time", async () => {
+    const { userId } = await newUser();
+    const stuck = new MockLanguageModelV4({
+      doStream: async ({ abortSignal }) => new Promise((_, reject) => abortSignal?.addEventListener("abort", () => reject(abortSignal.reason))),
+    });
+    const backup = scripted(`mock${names++}`, [{ text: "What would you like to eat?" }]);
+    process.env.GENIE_FIRST_CHUNK_MS = "300";
+    vi.resetModules();
+    const { runTurn: run } = await import("@/agent/genie");
+    const events: GenieEvent[] = [];
+    const t0 = Date.now();
+    await run({ userId, text: "hi", providers: [{ ...backup.provider, name: "stuck", model: stuck }, backup.provider], emit: (e) => events.push(e) });
+    delete process.env.GENIE_FIRST_CHUNK_MS;
+    expect(Date.now() - t0).toBeLessThan(5000);
+    expect(events.filter((e) => e.type === "text").map((e) => (e as { delta: string }).delta).join("")).toContain("What would you like");
+  });
+  it("leaves an out-of-quota model alone for as long as the provider says", async () => {
+    const { coolDownFor } = await import("@/agent/genie");
+    expect(coolDownFor(new Error("Quota exceeded. Please retry in 2h52m55.4s."))).toBe(((2 * 60 + 52) * 60 + 55.4) * 1000);
+    expect(coolDownFor(new Error("Please retry in 29.5s."))).toBe(30_000); // never less than the usual pause
+    expect(coolDownFor({ message: "x", responseHeaders: { "retry-after": "120" } })).toBe(120_000);
+    expect(coolDownFor({ message: "Retry failed", lastError: new Error("Please retry in 5m") })).toBe(300_000);
+    expect(coolDownFor(new Error("Please retry in 99h"))).toBe(24 * 60 * 60_000); // capped at a day
+    expect(coolDownFor(new Error("connection lost"))).toBe(30_000);
+  });
+});
+
 describe("ordering gate", () => {
   it("orders after a yes in the next turn, with the id the user saw", async () => {
     const { userId } = await newUser();

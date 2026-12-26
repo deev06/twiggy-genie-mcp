@@ -696,7 +696,9 @@ code { overflow-wrap: anywhere; }
 
 /* Phones with a larger text size (Android follows the system setting): nothing may push the page wider than the screen */
 .composer .bar { min-width: 0; }
-.composer .bar input, .wish input, .invite input { width: 0; }
+.composer .bar input, .wish input { width: 0; }
+.invite { flex-wrap: wrap; }
+.invite input { width: auto; flex: 1 1 220px; min-width: 0; }
 .shell, .group-shell, .landing { max-width: 100vw; overflow-x: clip; }
 .chat, .messages, .message, .composer, .composer-extras { min-width: 0; }
 .message-body { overflow-wrap: anywhere; }

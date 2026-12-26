@@ -34,6 +34,9 @@ type StoredTurn = { role: "user" | "assistant" | "tool"; content: unknown; meta:
 const MAX_STEPS = 10;
 const STEP_TIMEOUT_MS = 40_000;
 const FIRST_CHUNK_MS = Number(process.env.GENIE_FIRST_CHUNK_MS) || 15_000; // a model that has not started by then is stuck: try the next
+// The chat route may run for 120 s (maxDuration), and the host cuts the reply off mid-sentence after that.
+// A turn stops calling models after this long, so it always ends with a proper message instead.
+const TURN_MS = Number(process.env.GENIE_TURN_MS) || 100_000;
 const FULL_TURNS = 3; // older turns keep their text but drop tool data, to save tokens
 const MAX_TURNS = 15;
 const COOL_DOWN_MS = 30_000;
@@ -90,7 +93,7 @@ type Step = { text: string; calls: { id: string; name: string; input: Record<str
 
 /** One model call. Moves to the next provider on failure; the conversation so far carries over. */
 async function runStep(
-  providers: Provider[], request: { system: string; messages: ModelMessage[]; tools: ToolSet; forceTool?: string },
+  providers: Provider[], request: { system: string; messages: ModelMessage[]; tools: ToolSet; forceTool?: string; deadline: number },
   usage: Usage, emit: (e: GenieEvent) => void, signal?: AbortSignal,
 ): Promise<Step> {
   const label = (p: Provider) => `${p.name}:${p.modelId}`;
@@ -99,6 +102,8 @@ async function runStep(
   let lastError: unknown;
   const order = ready.length ? ready : affordable;
   for (const [i, provider] of order.entries()) {
+    const left = request.deadline - Date.now();
+    if (left <= 0) throw new Error("The turn ran out of time", { cause: lastError });
     let text = "";
     const last = i === order.length - 1;
     const stalled = new AbortController();
@@ -113,7 +118,7 @@ async function runStep(
         toolChoice: request.forceTool && provider.forcesTools ? { type: "tool", toolName: request.forceTool } : "auto",
         // With another model to fall back on, moving on at once is faster than waiting to retry this one.
         maxRetries: last ? 1 : 0, maxOutputTokens: 2000,
-        abortSignal: AbortSignal.any([AbortSignal.timeout(STEP_TIMEOUT_MS), stalled.signal, ...(signal ? [signal] : [])]),
+        abortSignal: AbortSignal.any([AbortSignal.timeout(Math.min(STEP_TIMEOUT_MS, left)), stalled.signal, ...(signal ? [signal] : [])]),
         onError: () => {}, // errors are thrown from the stream below
       });
       const calls: Step["calls"] = [];
@@ -209,7 +214,7 @@ export async function runTurn(o: {
       if (step === MAX_STEPS) { say("Sorry, I could not finish that. Could you tell me a little more simply what you would like?"); break; }
       const result = await runStep(providers, {
         system, messages: [...base, ...produced], tools: tools.forModel(approved !== null),
-        forceTool: approved && step === 0 ? "place_order" : undefined,
+        forceTool: approved && step === 0 ? "place_order" : undefined, deadline: started + TURN_MS,
       }, usage, o.emit, o.signal);
       produced.push(...result.messages);
       if (!result.calls.length) break;

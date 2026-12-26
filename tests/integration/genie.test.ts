@@ -83,6 +83,24 @@ describe("speed", () => {
     expect(Date.now() - t0).toBeLessThan(5000);
     expect(events.filter((e) => e.type === "text").map((e) => (e as { delta: string }).delta).join("")).toContain("What would you like");
   });
+  it("ends a turn with a message before the host's time limit, even if the only model never answers", async () => {
+    const { userId } = await newUser();
+    const stuck = new MockLanguageModelV4({
+      doStream: async ({ abortSignal }) => new Promise((_, reject) => abortSignal?.addEventListener("abort", () => reject(abortSignal.reason))),
+    });
+    const only = scripted(`mock${names++}`, []);
+    process.env.GENIE_TURN_MS = "500";
+    vi.resetModules();
+    const { runTurn: run } = await import("@/agent/genie");
+    const events: GenieEvent[] = [];
+    const t0 = Date.now();
+    await run({ userId, text: "a dosa please", providers: [{ ...only.provider, name: "stuck", model: stuck }], emit: (e) => events.push(e) });
+    delete process.env.GENIE_TURN_MS;
+    expect(Date.now() - t0).toBeLessThan(5000);
+    expect(events.find((e) => e.type === "error")).toMatchObject({ code: "LLM_UNAVAILABLE" });
+    expect(events.at(-1)?.type).toBe("done");
+    expect(await orderCount(userId)).toBe(0);
+  });
   it("leaves an out-of-quota model alone for as long as the provider says", async () => {
     const { coolDownFor } = await import("@/agent/genie");
     expect(coolDownFor(new Error("Quota exceeded. Please retry in 2h52m55.4s."))).toBe(((2 * 60 + 52) * 60 + 55.4) * 1000);

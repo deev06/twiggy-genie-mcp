@@ -148,7 +148,7 @@ export const groups = pgTable("groups", {
   code: text("code").notNull().unique(), // the short code in the invite link
   hostUserId: text("host_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   restaurantId: text("restaurant_id").notNull().references(() => restaurants.id),
-  status: text("status").$type<"open" | "placed">().notNull().default("open"),
+  status: text("status").$type<"open" | "placed" | "cancelled">().notNull().default("open"),
   orderId: text("order_id").references(() => orders.id),
   createdAt: createdAt(),
 });

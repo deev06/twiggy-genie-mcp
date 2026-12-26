@@ -230,7 +230,7 @@ code { overflow-wrap: anywhere; }
 .group-start { display: grid; gap: 8px; }
 .group-start .secondary { width: 100%; }
 @media (max-width: 900px) {
-  .group-main { grid-template-columns: 1fr; padding: 20px 16px; }
+  .group-main { grid-template-columns: minmax(0, 1fr); padding: 20px 16px; }
   .group-side { position: static; grid-row: 2; }
   .invite { flex-direction: column; }
 }
@@ -653,3 +653,41 @@ code { overflow-wrap: anywhere; }
 .dabba-tag::before { content: ""; position: absolute; left: 11px; top: 50%; width: 9px; height: 9px; border-radius: 50%; background: var(--leaf-deep, #0a3327); translate: 0 -50%; box-shadow: 0 0 0 3px #e9dcb4; }
 @media (max-width: 900px) { .dabba-tag { margin: 4px auto 0; rotate: 0deg; } }
 @media (max-width: 900px) { .dabba-tag { padding: 8px 14px 8px 28px; margin-top: -8px; } .dabba-tag span { display: none; } .dabba-tag b { margin: 0; } }
+
+/* ---------- Group order page ---------- */
+.group-shell { background: url(/doodles.svg) var(--steel); }
+.group-head .your-name { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; max-width: 560px; padding: 16px 18px; border-radius: 18px; background: var(--plate); box-shadow: 0 10px 28px #0f4a3814; }
+.group-head .your-name label { flex: 1 1 260px; display: grid; gap: 6px; font-weight: 600; }
+.group-head .your-name button { min-height: 48px; padding: 0 22px; border-radius: 24px; background: var(--leaf); color: #fff; font-weight: 600; }
+.solo-way { color: var(--ink-soft); }
+.solo-way .link { font-weight: 600; }
+.group-menu { padding: 22px 24px; border-radius: 22px; background: var(--plate); box-shadow: 0 12px 30px #0f4a3814; }
+
+/* over your own budget: say by how much, and let the person (never Genie) raise it */
+.over-budget { display: grid; gap: 8px; margin: 12px 0; padding: 16px 18px; border-radius: 16px; background: #fff4e0; border: 2px solid var(--turmeric); }
+.over-budget h3 { font: 700 1.125rem/1.2 var(--display), sans-serif; }
+.over-budget .answer { margin: 4px 0 0; }
+.over-budget .muted { font-size: .875rem; }
+
+/* once placed: the tracker and bill on the left, Genie packing everyone's food on the right */
+.group-main.closed { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.group-main.closed .group-side { grid-column: 1; grid-row: 2; position: static; }
+.group-done { grid-column: 2; grid-row: 2; position: sticky; top: 16px; display: grid; justify-items: center; gap: 10px; text-align: center;
+  padding: 28px 28px 32px; border-radius: 28px; background: var(--leaf); color: #fff; overflow: hidden; }
+.group-done .genie-dabba { width: min(100%, 340px); }
+.group-done h2 { font: 700 clamp(1.5rem, 2.6vw, 2rem)/1.15 var(--display), sans-serif; }
+.group-done p { max-width: 36ch; color: #ffffffd9; }
+.group-done .secondary { margin-top: 8px; display: inline-flex; align-items: center; min-height: 46px; padding: 0 22px; border-radius: 23px;
+  background: var(--turmeric); color: var(--ink); border: 0; font-weight: 700; text-decoration: none; }
+@media (max-width: 900px) {
+  .group-main.closed { grid-template-columns: minmax(0, 1fr); }
+  .group-done { grid-column: 1; grid-row: 2; position: static; }
+  .group-main.closed .group-side { grid-row: 3; }
+  .group-done .genie-dabba { width: 220px; }
+}
+.group-head .invite { max-width: 560px; }
+.group-head .invite input { min-height: 48px; padding: 0 16px; border-radius: 24px; border: 2px solid var(--rule); background: var(--plate); }
+.group-head .invite .secondary { border-radius: 24px; min-height: 48px; }
+.group-shell { overflow-x: clip; }
+.group-side, .group-side > *, .group-done { min-width: 0; }
+.tracker-eta { flex: none; }

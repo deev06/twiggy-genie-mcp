@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { CartOutput } from "@/contract";
 import { api } from "./client";
 
-type Mine = { code: string; status: "open" | "placed"; restaurant: string }[];
+type Mine = { code: string; status: "open" | "placed" | "cancelled"; restaurant: string }[];
 
 /**
  * Starts a group order from the restaurant in the bill, and lists groups still open.

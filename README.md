@@ -53,7 +53,7 @@ npx @modelcontextprotocol/inspector --cli https://twiggy-genie-mcp.vercel.app/mc
 | `track_order`, `cancel_order` | Status; cancelling works until cooking starts |
 | `update_cart_item`, `clear_cart`, `list_past_orders` | Extras for edits and "my usual" |
 
-Above ₹2,000, the first `place_order` orders nothing. It returns `reconfirmation_required` with a new id to use after a second yes. The profile budget is a hard limit per order: nothing above it is added, previewed or ordered, and a stated `max_total` can lower it but never raise it.
+Above ₹2,000, the first `place_order` orders nothing. It returns `reconfirmation_required` with a new id to use after a second yes. The profile budget is a hard limit per order: nothing above it is added, previewed or ordered, and a stated `max_total` can lower it but never raise it. Only the person can raise it: the web app offers "Raise my budget" when a dish would go over, which edits their profile. No MCP tool can change a profile, so no assistant can talk its way past the limit.
 
 ## Run it locally
 

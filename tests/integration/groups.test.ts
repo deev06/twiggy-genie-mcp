@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createGuest, updateProfile, userIdForToken } from "@/services/auth";
 import { addToCart, viewCart } from "@/services/cart";
 import {
-  getGroup, joinGroup, myGroups, placeGroup, previewGroup, setGroupItem, setGroupName, shareAllergens, startGroup,
+  cancelGroup, getGroup, joinGroup, myGroups, placeGroup, previewGroup, setGroupItem, setGroupName, shareAllergens, startGroup,
 } from "@/services/groups";
 import { placeOrder, previewOrder, trackOrder } from "@/services/orders";
 import { newUser, useDatabase } from "../db";
@@ -40,6 +40,22 @@ describe("group orders", () => {
     await expect(setGroupName(a!, code, "   ")).rejects.toMatchObject({ code: "INVALID_INPUT" });
     const other = await startGroup(host.userId, "R001");
     expect((await joinGroup(b!, other.code)).members.find((m) => m.is_you)!.name).toBe("Guest"); // only in that group
+  });
+
+  it("lets the host go back to ordering alone, but only before anyone joins", async () => {
+    const host = await newUser({ city: "Bengaluru" });
+    const friend = await newUser({ city: "Bengaluru" });
+    const alone = await startGroup(host.userId, "R001");
+    await expect(cancelGroup(friend.userId, alone.code)).rejects.toMatchObject({ code: "NOT_FOUND" }); // not a member
+    expect(await cancelGroup(host.userId, alone.code)).toEqual({ cancelled: true });
+    expect((await getGroup(host.userId, alone.code)).status).toBe("cancelled");
+    await expect(setGroupItem(host.userId, alone.code, "D0001", 1)).rejects.toMatchObject({ code: "GROUP_CLOSED" });
+    await expect(previewGroup(host.userId, alone.code)).rejects.toMatchObject({ code: "GROUP_CLOSED" });
+    const joined = await startGroup(host.userId, "R001");
+    await joinGroup(friend.userId, joined.code);
+    await expect(cancelGroup(friend.userId, joined.code)).rejects.toMatchObject({ code: "FORBIDDEN" }); // only the host
+    await expect(cancelGroup(host.userId, joined.code)).rejects.toMatchObject({ code: "FORBIDDEN" }); // someone is in it
+    expect((await getGroup(host.userId, joined.code)).status).toBe("open");
   });
 
   it("is switched off unless FEATURE_GROUP_ORDERS=on", async () => {

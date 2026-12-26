@@ -7,7 +7,7 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
     method, headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error?.message ?? "Twiggy could not be reached. Check your connection and try again.");
+  if (!res.ok) throw Object.assign(new Error(data.error?.message ?? "Twiggy could not be reached. Check your connection and try again."), { code: data.error?.code as string | undefined });
   return data as T;
 }
 

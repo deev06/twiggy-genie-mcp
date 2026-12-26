@@ -77,6 +77,7 @@ function memberOf(loaded: Loaded, userId: string) {
 }
 
 function assertOpen(loaded: Loaded) {
+  if (loaded.group.status === "cancelled") throw new AppError("GROUP_CLOSED", "The host went back to ordering alone, so this group order is closed.");
   if (loaded.group.status !== "open") throw new AppError("GROUP_CLOSED", "This group order has already been placed.");
 }
 
@@ -312,6 +313,24 @@ export async function placeGroup(userId: string, code: string, confirmationId: s
     await tx.update(groups).set({ status: "placed", orderId: order!.id }).where(eq(groups.id, loaded.group.id));
     const group = await view(tx, await load(tx, code), userId);
     return { placed: true, status: "placed", total, message: `Group order placed. It should arrive in about ${eta} minutes.`, order: group.order!, group };
+  });
+}
+
+/**
+ * The host changes their mind before anyone joins: the group closes and they go back to ordering alone.
+ * Once someone has joined, it would pull the order out from under them, so it is refused.
+ */
+export async function cancelGroup(userId: string, code: string) {
+  enabled();
+  return getDb().transaction(async (tx) => {
+    const loaded = await load(tx, code, true);
+    assertHost(loaded, userId);
+    assertOpen(loaded);
+    if (loaded.members.length > 1) {
+      throw new AppError("FORBIDDEN", "Someone has already joined, so the group order stays open.", "Place it, or remove their dishes and place it for yourself.");
+    }
+    await tx.update(groups).set({ status: "cancelled" }).where(eq(groups.id, loaded.group.id));
+    return { cancelled: true };
   });
 }
 

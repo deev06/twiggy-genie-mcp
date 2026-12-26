@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { GenieDabba } from "./art";
 import type { OrderOutput } from "@/contract";
 import type { GroupView } from "@/services/groups";
 import { VegMark } from "./app";
@@ -26,6 +27,9 @@ function Group({ code, account }: { code: string; account: Account }) {
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<{ id: string; total: number; second: string | null } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [profile, setProfile] = useState(account.profile);
+  // a dish that would take this person over their own budget, and what the budget would need to be
+  const [over, setOver] = useState<{ dish_id: string; quantity: number; name: string; need: number } | null>(null);
 
   const refresh = useCallback(() => api<GroupView>(`/api/groups/${code}`).then(setGroup, () => {}), [code]);
   useEffect(() => {
@@ -35,14 +39,36 @@ function Group({ code, account }: { code: string; account: Account }) {
     const timer = setInterval(() => { if (!document.hidden) refresh(); }, 4000);
     return () => clearInterval(timer);
   }, [refresh]);
+  // once the order is placed (or the group closes), an earlier "could not add" no longer applies
+  const status = group?.status;
+  useEffect(() => { setError(""); setOver(null); }, [status]);
 
   async function act<T>(run: () => Promise<T>, then?: (t: T) => void) {
     setBusy(true); setError("");
     try { const t = await run(); then?.(t); } catch (e) { setError((e as Error).message); }
     setBusy(false);
   }
-  const setItem = (dish_id: string, quantity: number, member_id?: string) =>
-    act(() => api<GroupView>(`/api/groups/${code}/items`, "PUT", { dish_id, quantity, member_id }), (g) => { setGroup(g); setPreview(null); });
+  async function setItem(dish_id: string, quantity: number, member_id?: string) {
+    setBusy(true); setError(""); setOver(null);
+    try {
+      setGroup(await api<GroupView>(`/api/groups/${code}/items`, "PUT", { dish_id, quantity, member_id }));
+      setPreview(null);
+    } catch (e) {
+      const dish = group?.menu.find((d) => d.dish_id === dish_id);
+      const mine = group?.members.find((m) => m.is_you);
+      if ((e as { code?: string }).code === "OVER_BUDGET" && dish && mine) {
+        const rest = mine.items.filter((i) => i.dish_id !== dish_id).reduce((sum, i) => sum + i.line_total, 0);
+        setOver({ dish_id, quantity, name: dish.name, need: rest + dish.price * quantity });
+      } else setError((e as Error).message);
+    }
+    setBusy(false);
+  }
+  // Only a person tapping this can raise their budget. Genie and MCP clients cannot change a profile, so the hard limit holds for them.
+  const raiseBudget = (o: NonNullable<typeof over>) => act(async () => {
+    const updated = await api<Account>("/api/profile", "PUT", { ...profile, budget: o.need });
+    setProfile(updated.profile);
+  }, () => setItem(o.dish_id, o.quantity));
+  const backToSolo = () => act(() => api(`/api/groups/${code}/cancel`, "POST"), () => { window.location.href = "/"; });
   const review = () => act(() => api<Preview>(`/api/groups/${code}/preview`, "POST"), (p) => {
     setGroup(p.group); setPreview({ id: p.confirmation_id, total: p.total, second: null });
   });
@@ -66,6 +92,18 @@ function Group({ code, account }: { code: string; account: Account }) {
   const blockedCount = group.menu.filter((d) => !d.orderable).length;
   const hasProblems = group.members.some((m) => m.items.some((i) => i.problems.length));
   const mineQty = (dishId: string) => me.items.find((i) => i.dish_id === dishId)?.quantity ?? 0;
+  const alone = group.members.length === 1;
+  const overCard = over && (
+    <section className="over-budget" role="alert">
+      <h3>That goes over your budget</h3>
+      <p>{over.quantity} × {over.name} makes your share ₹{over.need}, and your budget is ₹{profile.budget} per order.</p>
+      <div className="answer">
+        <button className="primary" disabled={busy} onClick={() => raiseBudget(over)}>Raise my budget to ₹{over.need} and add it</button>
+        <button className="secondary" onClick={() => setOver(null)}>Keep my budget</button>
+      </div>
+      <p className="muted">This changes the budget in your profile. Genie can never raise it for you.</p>
+    </section>
+  );
 
   return (
     <div className="group-shell">
@@ -73,11 +111,11 @@ function Group({ code, account }: { code: string; account: Account }) {
         <a className="wordmark" href="/">Genie <span>by Twiggy</span></a>
         <span className="group-code">Group {group.code}</span>
       </header>
-      <main className="group-main">
+      <main className={`group-main${open ? "" : " closed"}`}>
         <section className="group-head">
           <h1>{group.restaurant.name}</h1>
           <p>{group.restaurant.cuisine}. Ordered by {group.host_name}, delivered to {group.delivery_address}.</p>
-          {group.ask_your_name && (
+          {group.ask_your_name && open && (
             <form className="your-name" onSubmit={(e) => {
               e.preventDefault();
               const name = new FormData(e.currentTarget).get("name");
@@ -86,6 +124,9 @@ function Group({ code, account }: { code: string; account: Account }) {
               <label>What should the group call you?<input name="name" required maxLength={30} autoComplete="given-name" placeholder="Your first name" /></label>
               <button disabled={busy}>Save name</button>
             </form>
+          )}
+          {open && group.is_host && alone && (
+            <p className="solo-way">Changed your mind? <button className="link" disabled={busy} onClick={backToSolo}>Order just for me instead</button></p>
           )}
           {open && (
             <div className="invite">
@@ -110,7 +151,8 @@ function Group({ code, account }: { code: string; account: Account }) {
         {open && (
           <section className="group-menu" aria-label="Menu">
             <h2>Add your dishes</h2>
-            <p className="muted">Checked against your own diet and allergies{group.shared_allergens.length ? " and the group's" : ""}.</p>
+            <p className="muted">Checked against your own diet and allergies{group.shared_allergens.length ? " and the group's" : ""}{profile.budget ? `, and your budget of ₹${profile.budget}` : ""}.</p>
+            {overCard}
             <ul>
               {group.menu.filter((d) => d.orderable).map((d) => (
                 <li key={d.dish_id}>
@@ -186,6 +228,17 @@ function Group({ code, account }: { code: string; account: Account }) {
           {open && !group.is_host && <p className="muted">{group.host_name} places the order when everyone has added their dishes.</p>}
           {error && <p className="error" role="alert">{error}</p>}
         </aside>
+
+        {!open && (
+          <section className="group-done" aria-label={group.status === "placed" ? "Order placed" : "Group closed"}>
+            <GenieDabba className="open" />
+            <h2>{group.status === "placed" ? `One dabba, ${group.members.length} ${group.members.length === 1 ? "person" : "people"}.` : "This group order is closed."}</h2>
+            <p>{group.status === "placed"
+              ? `${[...group.members].sort((a, b) => Number(b.is_you) - Number(a.is_you)).map((m) => m.is_you ? "You" : m.name).join(", ").replace(/, ([^,]*)$/, " and $1")}, packed together and on the way to ${group.delivery_address}.`
+              : `${group.host_name} went back to ordering alone.`}</p>
+            <a className="secondary" href="/">Back to Genie</a>
+          </section>
+        )}
       </main>
     </div>
   );
